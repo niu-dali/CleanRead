@@ -83,17 +83,20 @@ else if (matchDomain(be_mediahuis_domains)) {
           iframe.style = 'width: 100%; height: ' + elem.getAttribute('height') + 'px;';
           elem.parentNode.replaceChild(iframe, elem);
         }
+        let lazy_images = article.querySelectorAll('figure button > img[loading="lazy"][style]');
+        for (let elem of lazy_images) {
+          elem.style = 'width: 95%;';
+          if (elem.parentNode.style && elem.parentNode.getAttribute('style').includes('min-height:'))
+            elem.parentNode.style['min-height'] = 'unset';
+        }
+        let main = document.querySelector('main[class]');
+        if (main)
+          main.removeAttribute('class');
         if (mobile) {
           if (article_main) {
             let div_next = document.querySelector('div[id="__next"]');
             if (div_next)
               article.style.width = 0.8 * div_next.offsetWidth + 'px';
-          }
-          let lazy_images = article.querySelectorAll('figure img[loading="lazy"][style]');
-          for (let elem of lazy_images) {
-            elem.style = 'width: 95%;';
-            if (elem.parentNode.style && elem.parentNode.getAttribute('style').includes('min-height:'))
-              elem.parentNode.style['min-height'] = 'unset';
           }
           let figures = article.querySelectorAll('figure div');
           for (let elem of figures) {
@@ -102,22 +105,23 @@ else if (matchDomain(be_mediahuis_domains)) {
             removeDOMElement(svg);
           }
         }
-        let pars = article.querySelectorAll('section > div[style*="font-size:"]:not([id])');
-        if (pars.length < 5)
-          article.firstChild.before(googleSearchToolLink(url));
-        let ads = article_sel + ' div:empty:not([class])';
+        let ads = article_sel + ' div:empty:not([class]), img[src$="image-placeholder.svg"]';
         hideDOMStyle(ads, 2);
       }
     }
     let url = window.location.href;
-    let paywall_sel = cs_param.paywall_sel || 'head > meta[name$="article_ispaidcontent"][content="true"], div[data-testid="paywall-position-inline-paywall"]:not(:empty)';
+    let paywall_sel = cs_param.paywall_sel || 'head > meta[name$="article_ispaidcontent"][content="true"], div[class^="article-body_"]:empty ~ div[data-testid="paywall-position-inline-paywall"]';
     let article_sel = cs_param.article_sel || 'main > article';
     let article_main = document.querySelector(article_sel);
     if (!article_main)
       article_sel = 'article[role="article"] div[id]';
     let free = pageContains(cs_param.free_sel || 'div[data-testid="paywall-position-sticky-banner-top"]:not(:empty) span', 'gratis');
-    if (!free.length)
+    if (!free.length && document.querySelector(paywall_sel)) {
+      let main = document.querySelector('main');
+      if (main)
+        main.before(googleSearchToolLink(url));
       getArchive(url, paywall_sel, '', article_sel);
+    }
     let popup = document.querySelector('div[data-testid="close-popup-button"]');
     if (popup)
       popup.click();
@@ -219,88 +223,6 @@ else if (matchDomain('groene.nl')) {
   }
 }
 
-else if (matchDomain('linda.nl')) {
-  window.setTimeout(function () {
-    let premium_sel = cs_param.premium_sel || 'div#article div[class$="premiumlabel" i], article.premium-article_container';
-    let premium = window.location.pathname.startsWith('/premium/') || document.querySelector(premium_sel);
-    let article_sel = cs_param.article_sel || 'div.premium-article_main-content, div.article-content_htmlContent';
-    let article = document.querySelector(article_sel);
-    if (premium && article && dompurify_loaded) {
-      let paywall_sel = cs_param.paywall_sel || 'div.premium-login-box_loginBox';
-      hideDOMStyle(paywall_sel);
-      let fade = document.querySelector('div[class*="_loginRequired"]');
-      if (fade)
-        fade.className = article.className.replace(/[-\w]+_loginRequired/, '');
-      let pars = article.querySelectorAll('p');
-      if (pars.length > 5)
-        return;
-      let filter = /^window\.__INITIAL_PROPS__\s?=\s?/;
-      let json_script = getSourceJsonScript(filter);
-      if (json_script) {
-        try {
-          let json = JSON.parse(json_script.text.split(filter)[1]);
-          if (json) {
-            let slug = json.slug;
-            if ((slug && !window.location.pathname.includes(slug)) || !json.viewData)
-              refreshCurrentTab();
-            if (json.viewData.article) {
-              function replace_also_read(str) {
-                return str.replace(/{also-read title="([^}]+)" url="([^}]+)" [^}]+"}/g, "<div style='margin: 15px 0px'><a href=\"$2\">Lees ook: $1</a></div>");
-              }
-              if (json.viewData.article.modules) {
-                let modules = json.viewData.article.modules;
-                article.innerHTML = '';
-                for (let elem of modules) {
-                  let type = elem.acf_fc_layout;
-                  if (type) {
-                    let item = document.createElement('div');
-                    if (['body_text', 'intro', 'quote'].includes(type)) {
-                      if (elem.text) {
-                        let parser = new DOMParser();
-                        let doc = parser.parseFromString('<div style="margin: 20px;">' + DOMPurify.sanitize(replace_also_read((elem.title ? elem.title : '') + elem.text.replace(/\r\n/g, '<br>')), dompurify_options) + '</div>', 'text/html');
-                        item = doc.querySelector('div');
-                        if (type === 'intro') {
-                          let intro = item.querySelector('p');
-                          if (intro)
-                            intro.style = 'font-weight: bold; ';
-                        } else if (type === 'quote')
-                          item.style['text-align'] = 'center';
-                        article.append(item);
-                      }
-                    } else if (type === 'image') {
-                      let elem_images = elem.images_portrait || elem.images_landscape;
-                      if (elem_images && elem_images.length) {
-                        for (let img of elem_images) {
-                          let url = img.image.sizes.large;
-                          let caption_text = img.credits ? img.credits.replace(/(\n|<[^<]*>)/g, '') : '';
-                          item = makeFigure(url, caption_text, {style: 'width: 100%;'});
-                          article.append(item);
-                        }
-                      }
-                    } else
-                      console.log(elem);
-                  }
-                }
-              } else if (json.viewData.article.body) {
-                let parser = new DOMParser();
-                let doc = parser.parseFromString('<div>' + DOMPurify.sanitize(replace_also_read(json.viewData.article.body), dompurify_options) + '</div>', 'text/html');
-                let article_new = doc.querySelector('div');
-                if (article_new) {
-                  article.innerHTML = '';
-                  article.appendChild(article_new);
-                }
-              } else
-                header_nofix('div.article-content_base');
-            }
-          }
-        } catch (err) {
-          console.log(err);
-        }
-      }
-    }
-  }, 1000);
-}
-
 else if (matchDomain('nationalgeographic.nl')) {
   let ads = 'div#gpt-leaderboard-ad, .breaker-ad:is(div, section)';
   hideDOMStyle(ads);
@@ -353,13 +275,10 @@ else if (matchDomain(nl_dpg_adr_domains.concat(['hln.be']))) {
         article.appendChild(comments);
       if (readmore)
         article.appendChild(readmore);
+      let premium_label = article.querySelector('svg[aria-label="Premium artikel"]');
+      if (premium_label)
+        premium_label.style = 'width: 10%;';
     }
-    let article_divs = document.querySelectorAll(article_sel + ' > div:not(:empty)');
-    if (article_divs.length < 3)
-      article.before(googleSearchToolLink(url));
-    let premium_label = article.querySelector('svg[aria-label="Premium artikel"]');
-    if (premium_label)
-      premium_label.style = 'width: 10%;';
     let ads = 'span[style*="background-color:"]:has(> span[style*="min-height:"]), span > br, ' + article_sel + ' div:empty:not([class]), div[style*=";isolation:isolate;"], a[href^="https://www.google.com/preferences/source"]';
     hideDOMStyle(ads, 2);
   }

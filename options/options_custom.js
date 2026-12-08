@@ -6,8 +6,8 @@ var custom_switch = ((manifestData.optional_permissions && manifestData.optional
 
 var useragent_options = ['', 'googlebot', 'bingbot', 'facebookbot'];
 var referer_options = ['', 'facebook', 'google', 'twitter'];
-var random_ip_options = ['', 'all', 'eu'];
-var add_ext_link_type_options = ['', 'archive.is', 'google_search_tool'];
+var random_ip_options = ['', 'all', 'eu', 'private_lan'];
+var add_ext_link_type_options = ['', 'archive.is', 'freedium', 'google_search_tool'];
 
 function capitalize(str) {
   return (typeof str === 'string') ? str.charAt(0).toUpperCase() + str.slice(1) : '';
@@ -292,6 +292,8 @@ function edit_options() {
     document.querySelector('input[data-key="ld_json_source"]').value = edit_site.ld_json_source || '';
     document.querySelector('input[data-key="ld_json_url"]').value = edit_site.ld_json_url || '';
     document.querySelector('input[data-key="ld_archive_is"]').value = edit_site.ld_archive_is || '';
+    document.querySelector('input[data-key="ld_audio"]').value = edit_site.ld_audio || '';
+    document.querySelector('input[data-key="nofix_msg"]').value = edit_site.nofix_msg || '';
     document.querySelector('input[data-key="add_ext_link"]').value = edit_site.add_ext_link || '';
     document.querySelector('select[data-key="add_ext_link_type"]').selectedIndex = add_ext_link_type_options.indexOf(edit_site.add_ext_link_type);
     document.querySelector('input[data-key="cs_block"]').checked = (edit_site.cs_block > 0);
@@ -381,6 +383,8 @@ function renderOptions() {
       'ld_json_source': 0,
       'ld_json_url': 0,
       'ld_archive_is': 0,
+      'ld_audio': 0,
+      'nofix_msg': 0,
       'add_ext_link': 0,
       'add_ext_link_type': 0,
       'cs_block（无默认 cs）': 1,
@@ -429,6 +433,8 @@ function renderOptions() {
             ld_json_source: 'div.paywall|div.article|filter|json_key',
             ld_json_url: 'div.paywall|div.article',
             ld_archive_is: 'div.paywall|div.art|div.art_src|div.art_link',
+            ld_audio: 'div.paywall|div.audio',
+            nofix_msg: 'div.paywall|div.article',
             add_ext_link: 'div.paywall|div.article',
             cs_code: 'for dev: check imported examples',
           };
@@ -438,7 +444,7 @@ function renderOptions() {
       }
       labelEl = document.createElement('label');
       labelEl.style = 'margin: 2px 0px;';
-      inputEl.dataset.key = key.split(' (')[0];
+      inputEl.dataset.key = key.split(/[（(]/)[0].trim();
       labelEl.appendChild(inputEl);
       labelEl.appendChild(document.createTextNode(' ' + key));
       add_sitesEl.appendChild(labelEl);
@@ -484,6 +490,7 @@ function renderOptions() {
         (sites_custom[key]['ld_json_source'] ? ' | ld_json_source' : '') +
         (sites_custom[key]['ld_json_url'] ? ' | ld_json_url' : '') +
         (sites_custom[key]['ld_archive_is'] ? ' | ld_archive_is' : '') +
+        (sites_custom[key]['ld_audio'] ? ' | ld_audio' : '') +
         (sites_custom[key]['add_ext_link'] && sites_custom[key]['add_ext_link_type'] ? ' | add_ext_link' : '') +
         (sites_custom[key]['cs_code'] ? ' | cs_code' : '');
       }

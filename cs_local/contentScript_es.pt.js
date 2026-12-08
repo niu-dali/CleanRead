@@ -28,14 +28,16 @@ else if (matchDomain('diariodenavarra.es')) {
   let paywall = document.querySelector('div#paywall_message');
   if (paywall) {
     removeDOMElement(paywall);
-    let json_script = getArticleJsonScript();
-    if (json_script) {
-      let json = JSON.parse(json_script.text);
-      if (json) {
-        let json_text = json.articleBody;
-        let article = document.querySelector('div.free-html');
-        if (json_text && article)
-          article.innerText = parseHtmlEntities(json_text);
+    let article = document.querySelector('div.c-detail__body > p');
+    if (article) {
+      let json_script = getArticleJsonScript();
+      if (json_script) {
+        let json = JSON.parse(json_script.text);
+        if (json) {
+          let json_text = json.articleBody;
+          if (json_text)
+            article.innerText = parseHtmlEntities(breakText(json_text));
+        }
       }
     }
   }
@@ -605,12 +607,15 @@ else if (matchDomain('em.com.br')) {
 }
 
 else if (matchDomain('estadao.com.br')) {
-  if (window.location.pathname.match(/(\.amp$|^\/amp\/)/) || window.location.search.startsWith('?amp')) {
+  if (window.location.pathname.startsWith('/amp/')) {
     amp_unhide_access_hide('="outputValue=\'hide_paywall\'"', '="outputValue=\'show_paywall\'"', 'amp-fx-flying-carpet, div[class^="pAd"], div.ads-container');
   } else {
     let paywall = document.getElementById('paywall-wrapper-iframe-estadao');
     removeDOMElement(paywall);
-    let ads = 'div[class^="styles__Container-sc-"]';
+    let paywall_parent = document.querySelector('div.-paywall-parent[style]');
+    if (paywall_parent)
+      paywall_parent.removeAttribute('style');
+    let ads = 'div[class^="styles__Container-sc-"], div[class^="styles__OutbrainStyled-"], div.touchpoint-slot';
     hideDOMStyle(ads);
   }
 }
@@ -628,21 +633,21 @@ else if (matchDomain('exame.com')) {
 
 else if (matchDomain('uol.com.br')) {
  if (matchDomain('piaui.uol.com.br')) {
-    let audio_cont = document.querySelector('div.audio-player-container:has(audio[src])');
-    if (audio_cont) {
-      let audio = audio_cont.querySelector('audio[src]');
-      if (audio) {
-        let audio_new = document.createElement('audio');
-        audio_new.src = audio.src;
-        audio_new.setAttribute('controls', '');
-        audio_cont.parentNode.replaceChild(audio_new, audio_cont);
-      }
+    let audio_src = document.querySelector('div.audio-player > audio:not([src]) > source[src]');
+    if (audio_src) {
+      let audio_new = document.createElement('audio');
+      audio_new.src = audio_src.src;
+      audio_new.setAttribute('controls', '');
+      let audio_cont = audio_src.parentNode.parentNode;
+      audio_cont.parentNode.before(audio_new);
+      removeDOMElement(audio_cont);
     }
     let ads = 'div[class^="piaui-interna-"], div.main__advert';
     hideDOMStyle(ads, 2);
   } else if (matchDomain('folha.uol.com.br')) {
-    if (window.location.pathname.startsWith('/amp/')) {
-      amp_unhide_subscr_section('amp-sticky-ad');
+    if (window.location.pathname.startsWith('/paywall/login.shtml') && window.location.search.startsWith('?')) {
+      if (!check_loop())
+        window.location.href = window.location.href.split('?')[1];
     } else {
       let signup = document.querySelector('.c-top-signup');
       removeDOMElement(signup);

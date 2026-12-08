@@ -30,6 +30,56 @@ function clearLocalStorage(bg2csData = '') {
 
 function run_custom(bg2csData, dompurify_loaded) {
 
+// custom/updated sites: load audio from audio[src]
+if (bg2csData.ld_audio) {
+  let data = bg2csData.ld_audio;
+  if (data.includes('|')) {
+    window.setTimeout(function () {
+      let data_split = data.split('|');
+      let paywall_sel = data_split[0];
+      let audio_sel = data_split[1];
+      let paywall = document.querySelectorAll(paywall_sel);
+      let audio_cont = document.querySelector(audio_sel);
+      // optional
+      let audio_only_msg = data_split[2];
+      if (paywall.length && audio_cont) {
+        hideDOMElement(...paywall);
+        let audio_src_dom = audio_cont.querySelector('audio[src]');
+        let audio_src;
+        if (audio_src_dom) {
+          audio_src = audio_src_dom.src;
+        } else {
+          let audio_script = audio_cont.querySelector('script');
+          if (audio_script && audio_script.innerHTML.includes('"audioUrl":"')) {
+            audio_src = audio_script.innerHTML.split('"audioUrl":"')[1].split('"')[0];
+          }
+        }
+        if (audio_src) {
+          let audio_new = document.createElement('audio');
+          audio_new.src = audio_src;
+          audio_new.setAttribute('controls', '');
+          audio_cont.parentNode.replaceChild(audio_new, audio_cont);
+          if (audio_only_msg)
+            header_nofix(audio_new, '', 'BPC > audio-only');
+        }
+      }
+    }, 1000);
+  }
+}
+
+// custom/updated sites: no fix message
+if (bg2csData.nofix_msg) {
+  let data = bg2csData.nofix_msg;
+  if (data.includes('|')) {
+    window.setTimeout(function () {
+      let data_split = data.split('|');
+      let paywall_sel = data_split[0];
+      let article_sel = data_split[1];
+      header_nofix(article_sel, paywall_sel);
+    }, 1000);
+  }
+}
+
 // custom/updated sites: load text from json (script[type="application/ld+json"])
 if (bg2csData.ld_json && dompurify_loaded) {
   let data = bg2csData.ld_json;
@@ -249,12 +299,16 @@ if (bg2csData.add_ext_link) {
         removeDOMElement(...paywall);
         let article = document.querySelector(article_sel);
         if (article) {
+          article = article.firstChild || article;
           switch (data.type) {
           case 'archive.is':
-            article.firstChild.before(archiveLink(url));
+            article.before(archiveLink(url));
+            break;
+          case 'freedium':
+            article.before(freediumLink(url));
             break;
           case 'google_search_tool':
-            article.firstChild.before(googleSearchToolLink(url));
+            article.before(googleSearchToolLink(url));
             break;
           }
         }
@@ -645,8 +699,10 @@ function replaceDomElementExtSrc(url, url_src, html, proxy, base64, selector, te
       selector_source = 'body';
     }
     let parser = new DOMParser();
+    let url_archive = url.startsWith('https://archive.');
+    let delay = url_archive ? 1000 : 200;
     window.setTimeout(function () {
-      if (url.startsWith('https://archive.') && url_src) {
+      if (url_archive && url_src) {
         let domain_archive = url.match(/^https:\/\/(archive\.\w{2})/)[1];
         let pathname = new URL(url_src).pathname;
         html = html.replace(new RegExp('https:\\/\\/' + domain_archive.replace('.', '\\.') + '\\/o\\/\\w+\\/', 'g'), '').replace(new RegExp("(src=\"|background-image:url\\(')" + pathname.replace('/', '\\/'), 'g'), "$1" + 'https://' + domain_archive + pathname);
@@ -659,7 +715,7 @@ function replaceDomElementExtSrc(url, url_src, html, proxy, base64, selector, te
       if (article_new) {
         article_new.querySelectorAll('img[src][currentsourceurl^="http"]').forEach(e => e.src = e.getAttribute('currentsourceurl'));
         if (article && article.parentNode) {
-          if (url.startsWith('https://archive.')) {
+          if (url_archive) {
             let arch_dom = (selector_archive !== selector) ? (article_new.querySelector(selector_archive) || document.querySelector(selector_archive)) : article_new;
             if (arch_dom) {
               if (arch_dom.firstChild)
@@ -686,7 +742,7 @@ function replaceDomElementExtSrc(url, url_src, html, proxy, base64, selector, te
         }
       } else
         replaceTextFail(url, article_link, proxy, text_fail.replace(':', no_content_msg));
-    }, 1000);
+    }, delay);
   } else {
     replaceTextFail(url, article_link, proxy, url_src ? text_fail.replace(':', no_content_msg) : (blocked ? text_fail.replace(':', ' ~ fetch blocked! :') : text_fail));
   }
@@ -819,6 +875,17 @@ function check_loop(interval = 2000) {
   return loop;
 }
 
+function url_redirect_not_loop(url) {
+  if (!check_loop()) {
+    window.setTimeout(function () {
+      window.location.href = url;
+    }, 500);
+  } else {
+    let header = (document.body && document.body.firstChild) || document.documentElement;
+    header_nofix(header, '', 'BPC > redirect-loop stopped');
+  }
+}
+
 function refreshCurrentTab(not_loop = true, not_loop_msg = true) {
   if (!not_loop || !check_loop(5000)) {
     window.setTimeout(function () {
@@ -854,7 +921,7 @@ function googleSearchToolLink(url, text_fail = 'BPC > Try for full article text 
 }
 
 function freediumLink(url, text_fail = 'BPC > Try for full article text:\r\n') {
-  return externalLink(['freedium.cfd'], 'https://{domain}/{url}', url, text_fail);
+  return externalLink(['freedium-mirror.cfd'], 'https://{domain}/{url}', url, text_fail);
 }
 
 function readMediumLink(url, text_fail = 'BPC > Try for full article text:\r\n') {

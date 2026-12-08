@@ -155,7 +155,7 @@ else if (matchDomain('ilsole24ore.com')) {
   header_nofix('div.paywalltext', 'div.lock');
   waitDOMAttribute('body', 'BODY', 'style', node => node.removeAttribute('style'), true);
   csDoneOnce = true;
-  let ads = 'div.background-adv, div.abox, div.ob-smartfeed-wrapper, div.s24_adb';
+  let ads = 'div.background-adv, div.abox, div.s-abox, div.s24_adb, span.s-askn';
   hideDOMStyle(ads);
 }
 

@@ -4,7 +4,7 @@ if (window.location.href.startsWith('https://codebeautify.org/htmlviewer')) {
   if (!htmlviewer) {
     let ads = 'div.OUTBRAIN, div[id^="taboola-"], div.ad-container, div[class*="-ad-container"], div[class*="_ad-container"], div.arc_ad, div[id^="adv-"], div[class^="ad_"], div[class^="advert"], aside.ad, div[id^="adUnit"], div[id^="ads-"]';
     hideDOMStyle(ads, 10);
-    let cookie_consent = 'div#didomi-host, div#onetrust-consent-sdk, div[id^="sp_message_container"], div#CybotCookiebotDialog, div#usercentrics-root, div.cmp-root-container, div#cmp-modal, div[role="dialog"], div.cookiewall, div#klaro';
+    let cookie_consent = 'div#didomi-host, div#onetrust-consent-sdk, div[id^="sp_message_container"], div#CybotCookiebotDialog, div#usercentrics-root, div.cmp-root-container, div#cmp-modal, div[role="dialog"], div.cookiewall, div#klaro, div.cky-consent-container';
     hideDOMStyle(cookie_consent, 11);
     let cookie_consent_clear = document.querySelectorAll('aside#usercentrics-cmp-ui');
     for (let elem of cookie_consent_clear)
@@ -30,7 +30,7 @@ if (window.location.href.startsWith('https://codebeautify.org/htmlviewer')) {
 
     unhideDataImages();
     let hide;
-    let canonical = document.querySelector('head > link[rel="canonical"][href^="http"], head > meta[property="og:url"][content^="http"]');
+    let canonical = document.querySelector('head > link[rel="shortlink"][href^="http"], head > link[rel="canonical"][href^="http"], head > meta[property="og:url"][content^="http"]:not([content^="https://codebeautify.org/"])');
     if (canonical) {
       let canonical_url = canonical.href || canonical.content;
       let hostname = urlHost(canonical_url);
@@ -57,7 +57,7 @@ if (window.location.href.startsWith('https://codebeautify.org/htmlviewer')) {
           hide = 'div.sticky-sharebuttons, div.next-best-offer';
         } else if (matchDomain('telegraaf.nl', hostname))
           hide = 'div.mh-ad-label, section[id^="recirculationBottomEditorial"], div[data-pym-src]';
-      } else if (hostname.match(/\.(de|at|ch)$/) || matchDomain(['fashionmagazine.it', 'foodservice24.pl', 'handelextra.pl', 'horizont.net', 'lebensmittelzeitung.net', 'mmponline.pl', 'textiletechnology.net'], hostname)) {
+      } else if (hostname.match(/\.(de|at|ch)$/) || matchDomain(['fashionmagazine.it', 'foodservice24.pl', 'handelextra.pl', 'handelsblatt.com', 'horizont.net', 'lebensmittelzeitung.net', 'mmponline.pl', 'textiletechnology.net'], hostname)) {
         if (matchDomain('aachener-zeitung.de', hostname)) {
           hide = 'div.mh-ad-label, section[data-chameleon-subtheme="sponsored-content"], div[class^="storyblock-list_"]';
         } else if (matchDomain(['allgaeuer-zeitung.de', 'augsburger-allgemeine.de', 'mainpost.de', 'suedkurier.de'], hostname)) {
@@ -123,6 +123,14 @@ if (window.location.href.startsWith('https://codebeautify.org/htmlviewer')) {
           }
           addStyle('p.go-golem-plus {margin-block: 18px !important;}');
           hide = 'div.go-gallery__item[data-active="false"], button.go-gallery__btn, div.go-ad-slot';
+        } else if (matchDomain('handelsblatt.com', hostname)) {
+          let summary = document.querySelector('div[aria-labelledby^="accordion-title-"][style]');
+          if (summary)
+            summary.removeAttribute('style');
+          let html = document.querySelector('html');
+          if (html)
+            html.style = 'position: relative !important;';
+          hide = 'app-storyline-related-topics, app-loading-spinner, div[class^="cdk-overlay-"]';
         } else if (matchDomain('lkz.de', hostname)) {
           let article_hidden = document.querySelector('div#main');
           if (article_hidden)
@@ -237,6 +245,17 @@ if (window.location.href.startsWith('https://codebeautify.org/htmlviewer')) {
           }
           hide = 'div.Ad, div.PageArticle_aside';
         }
+      } else if (hostname.endsWith('.dk')) {
+        if (matchDomain('politiken.dk', hostname)) {
+          hide = 'aside.z-30';
+          let factboxes = document.querySelectorAll('div.js-factbox-bodytext-clamped');
+          for (let elem of factboxes) {
+            elem.style['max-height'] = 'none';
+            let buttons = 'button, div:empty';
+            hideDOMStyle(buttons, 2);
+          }
+        } else if (document.querySelector('footer a[href^="https://www.dkmedier.dk"]'))
+          hide = 'div[class$="_overlay"], div[class$="_topannonceSlot"]';
       } else if (hostname.endsWith('.fi')) {
         if (matchDomain(['aamulehti.fi', 'hs.fi', 'is.fi'], hostname)) {
           hide = 'header, footer, div.article-actions, div.skip-link, article.list, iframe[data-testid="iframe-embed"]';
@@ -355,8 +374,6 @@ if (window.location.href.startsWith('https://codebeautify.org/htmlviewer')) {
           document.querySelectorAll('div.swiper-wrapper').forEach(e => e.removeAttribute('class'));
           document.querySelectorAll('div.swiper > div[style^="transition-duration"]').forEach(e => e.removeAttribute('style'));
           hide = 'div.adslot, div[id^="div-gpt-ad-"]';
-        } else if (matchDomain('economist.com', hostname)) {
-          hide = 'div[class*="adComponent"]';
         } else if (matchDomain('faz.net', hostname)) {
           hide = 'div.iqdcontainer, div[data-fsw="market"], section[data-external-selector="job-recommendations"]';
         } else if (matchDomain(['ibj.com', 'insideindianabusiness.com', 'theindianalawyer.com'], hostname)) {
@@ -385,14 +402,6 @@ if (window.location.href.startsWith('https://codebeautify.org/htmlviewer')) {
               video_new.style = 'width: 100%; aspect-ratio: 16 / 9; border: none';
               elem.parentNode.parentNode.replaceChild(video_new, elem.parentNode);
             }
-          }
-        } else if (matchDomain('politiken.dk', hostname)) {
-          hide = 'aside.z-30';
-          let factboxes = document.querySelectorAll('div.js-factbox-bodytext-clamped');
-          for (let elem of factboxes) {
-            elem.style['max-height'] = 'none';
-            let buttons = 'button, div:empty';
-            hideDOMStyle(buttons, 2);
           }
         } else if (matchDomain('repubblica.it', hostname)) {
           hide = 'div.cookiewall, div[data-src^="//box.kataweb.it/"]';

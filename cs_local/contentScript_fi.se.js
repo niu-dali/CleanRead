@@ -128,24 +128,19 @@ if (matchDomain(['berlingske.dk', 'weekendavisen.dk'])) {
 
 } else if (window.location.hostname.endsWith('.se')) {
 
-if (matchDomain('dn.se')) {
+if (matchDomain(['dn.se', 'dagensmedicin.se', 'hd.se', 'sydsvenskan.se']) || document.querySelector('footer a[href*=".bonniernews.se/cookiepolicy"]')) {
   let url = window.location.href;
-  let paywall_sel = 'div.paywall-wrapper';
+  let paywall_sel = 'div#tapet-paywall';
   let article_sel = 'article';
   let paywall = document.querySelector(paywall_sel);
   if (paywall) {
     let article = document.querySelector(article_sel);
     if (article) {
-      getArchive(url, paywall_sel, '', article_sel);
+      getArchive(url, paywall_sel, '', article_sel, '', article_sel, 'main');
       article.before(googleSearchToolLink(url));
     }
   }
-  let ads = 'div.bad';
-  hideDOMStyle(ads);
-}
-
-else if (document.querySelector('footer a[href*=".bonniernews.se/cookiepolicy"]')) {
-  let ads = 'div.panorama, div[data-bad-fullpage-container], lcl-ad';
+  let ads = 'div.bad, div.panorama, lcl-ad, div.mob, div[data-bad-fullpage-container]';
   hideDOMStyle(ads);
 }
 

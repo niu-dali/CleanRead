@@ -1454,22 +1454,6 @@ else if (matchDomain('letemps.ch')) {
   removeDOMElement(top_ad);
 }
 
-else if (matchDomain('lexpress.fr')) {
-  // plus code in contentScript_once_var.js (timing)
-  let audio_tts = document.querySelector('div.etx_wrapper > div.etx_embed_player--disabled');
-  if (audio_tts) {
-    let audio_script = audio_tts.querySelector('script[type="module"]');
-    if (audio_script && audio_script.innerHTML.includes('audioUrl: "')) {
-      let audio_new = document.createElement('audio');
-      audio_new.src = audio_script.innerHTML.split('audioUrl: "')[1].split('"')[0];
-      audio_new.setAttribute('controls', '');
-      audio_tts.parentNode.replaceChild(audio_new, audio_tts);
-    }
-  }
-  let ads = 'div[class^="block_pub"], div[class^="bottom-bar"], div.teads__block, div.ban-bottom, div[class^="placeholder--ban-atf"]';
-  hideDOMStyle(ads);
-}
-
 else if (matchDomain('liberation.fr')) {
   window.setTimeout(function () {
   let paywall = document.querySelector(cs_param.paywall_sel || 'div#article-body-paywall');

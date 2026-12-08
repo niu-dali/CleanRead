@@ -49,14 +49,12 @@ var restrictions = {
   'faz.net': /^((?!\/zeitung\.faz\.net\/).)*$/,
   'foreignaffairs.com': /^((?!\/reader\.foreignaffairs\.com\/).)*$/,
   'ft.com': /^((?!\/cn\.ft\.com\/).)*$/,
-  'hilltimes.com': /^((?!\.hilltimes\.com\/slideshow\/).)*$/,
   'hindustantimes.com': /^((?!\/epaper\.hindustantimes\.com\/).)*$/,
   'iai.tv': /^((?!\/iai\.tv\/video\/).)*$/,
   'ilmanifesto.it': /^((?!\/ilmanifesto\.it\/edizioni\/).)*$/,
   'ilsole24ore.com': /^((?!\/ntplus.+\.ilsole24ore\.com\/).)*$/,
   'la-croix.com': /^((?!\/kiosque\.la-croix\.com\/).)*$/,
   'lasegunda.com': /^((?!\/digital\.lasegunda\.com\/).)*$/,
-  'leparisien.fr': /^((?!\/l\.leparisien\.fr\/).)*$/,
   'livemint.com': /^((?!\/epaper\.livemint\.com\/).)*$/,
   'lopinion.fr': /^((?!\.lopinion\.fr\/lejournal).)*$/,
   'mid-day.com': /^((?!\/epaper\.mid-day\.com\/).)*$/,
@@ -132,8 +130,10 @@ var ld_json_source;
 var ld_json_url;
 // load text from archive.is
 var ld_archive_is;
-// load text from och.to/unlock
-var ld_och_to_unlock;
+// load audio from audio[src]
+var ld_audio;
+// no fix message
+var nofix_msg;
 // add external link to article
 var add_ext_link;
 
@@ -179,7 +179,8 @@ function initSetRules() {
   ld_json_source = {};
   ld_json_url = {};
   ld_archive_is = {};
-  ld_och_to_unlock = {};
+  ld_audio = {};
+  nofix_msg = {};
   add_ext_link = {};
   block_js_custom = [];
   block_js_custom_ext = [];
@@ -439,12 +440,13 @@ add_session_rule = function (domain, rule, blockedRegexes_rule = '', blockedRege
     
     if (rule.useragent || rule.useragent_custom || rule.headers_custom) {
       if (rule.headers_filter) {
-        header_rule.condition.initiatorDomains = [domain]; // not working consistently (for all other sites)
         let filter_regex = use_headers_filter_obj_rule;
         if (filter_regex instanceof RegExp)
           filter_regex = filter_regex.source;
         delete header_rule.condition.urlFilter;
         header_rule.condition.regexFilter = filter_regex;
+        if (!filter_regex.replace(/\\/g, '').includes(domain))
+          header_rule.condition.initiatorDomains = [domain]; // not working consistently (for all other sites)
         regexToUrlFilter(header_rule, filter_regex, domain);
       }
       if (rule.useragent === 'googlebot') {
@@ -531,6 +533,8 @@ add_session_rule = function (domain, rule, blockedRegexes_rule = '', blockedRege
       let randomIP_val;
       if (rule.random_ip === 'eu')
         randomIP_val = randomIP(185, 185);
+      else if (rule.random_ip === 'private_lan')
+        randomIP_val = randomIP(10, 10);
       else
         randomIP_val = randomIP();
       header_rule.action.requestHeaders.push({
@@ -568,26 +572,6 @@ add_session_rule = function (domain, rule, blockedRegexes_rule = '', blockedRege
     }
     regexToUrlFilter(block_inline_rule, rule_regex, domain);
     push_session_rule(block_inline_rule, rule_id);
-  }
-
-  if (grouped_sites['###_au_news_corp'].includes(domain)) {
-    rule_id++;
-    regex_id++;
-    let redirect_rule = {
-      "id": rule_id,
-      "priority": 1,
-      "action": {
-        "type": "redirect",
-        "redirect": {
-          "regexSubstitution": "https://www." + domain + "/\\1"
-        }
-      },
-      "condition": {
-        "regexFilter": ".+\\." + domain + "\\/subscribe\\/.+&dest=.+\\.com\\.au%2F([\\w-%]+)&.+",
-        "resourceTypes": ["main_frame"]
-      }
-    };
-    push_session_rule(redirect_rule, rule_id);
   }
 }
 
@@ -736,9 +720,11 @@ function addRules(domain, rule, flex = false) {
     ld_json_url[domain] = rule.ld_json_url;
   if (rule.ld_archive_is)
     ld_archive_is[domain] = rule.ld_archive_is;
-  if (rule.ld_och_to_unlock)
-    ld_och_to_unlock[domain] = rule.ld_och_to_unlock;
-  if (rule.ld_json || rule.ld_json_next || rule.ld_json_source || rule.ld_json_url || rule.ld_archive_is || rule.ld_och_to_unlock || rule.cs_dompurify)
+  if (rule.ld_audio)
+    ld_audio[domain] = rule.ld_audio;
+  if (rule.nofix_msg)
+    nofix_msg[domain] = rule.nofix_msg;
+  if (rule.ld_json || rule.ld_json_next || rule.ld_json_source || rule.ld_json_url || rule.ld_archive_is || rule.cs_dompurify)
     if (!dompurify_sites.includes(domain))
       dompurify_sites.push(domain);
   if (rule.add_ext_link && rule.add_ext_link_type)
@@ -801,6 +787,10 @@ function set_rules(sites, sites_updated, sites_custom) {
             enabledSites.splice(enabledSites.indexOf(site_domain), 1);
             nofix_sites.push(site_domain);
           }
+        } else if (rule.group) { // redefined (custom) group
+          let customSite_title = Object.keys(customSites).find(key => customSites[key].domain === site_domain);
+          if (customSite_title)
+            rule = customSites[customSite_title];
         }
       } else if (sites_updated.hasOwnProperty(site)) { // updated (new) sites
         rule = sites_updated[site];
@@ -1219,17 +1209,21 @@ ext_api.webRequest.onBeforeRequest.addListener(function (details) {
 ["blocking"]
 );
 
-// Australia News Corp redirect subscribe to amp
+// Australia News Corp redirect subscribe
 var au_news_corp_subscr = grouped_sites['###_au_news_corp'].map(domain => '*://www.' + domain + '/subscribe/*');
 ext_api.webRequest.onBeforeRequest.addListener(function (details) {
   if (!isSiteEnabled(details) || details.url.includes('/digitalprinteditions') || !(details.url.includes('dest=') && details.url.split('dest=')[1].split('&')[0])) {
     return;
   }
   let destUrl = new URL(decodeURIComponent(details.url.split('dest=')[1].split('&')[0]));
-  let updatedUrl = destUrl.origin + '/' + destUrl.pathname.replace(/^\//, '').replace(/\//g, '%2F');
-  return {
-    redirectUrl: updatedUrl
-  };
+  let article_id = destUrl.pathname.match(/\w+$/)[0];
+  if (article_id && article_id.length > 2) {
+    let updatedUrl = destUrl.origin + destUrl.pathname.replace(article_id, article_id.replace(/\w/g, x => `%${x.charCodeAt(0).toString(16).toUpperCase()}`));
+    return {
+      redirectUrl: updatedUrl
+    };
+  } else
+    return;
 }, {
   urls: au_news_corp_subscr,
   types: ["main_frame"]
@@ -1341,9 +1335,12 @@ if (ext_chromium) {
     let ld_archive_is_domain = matchUrlDomain(Object.keys(ld_archive_is), url);
     if (ld_archive_is_domain)
       bg2csData.ld_archive_is = ld_archive_is[ld_archive_is_domain];
-    let ld_och_to_unlock_domain = matchUrlDomain(Object.keys(ld_och_to_unlock), url);
-    if (ld_och_to_unlock_domain)
-      bg2csData.ld_och_to_unlock = ld_och_to_unlock[ld_och_to_unlock_domain];
+    let ld_audio_domain = matchUrlDomain(Object.keys(ld_audio), url);
+    if (ld_audio_domain)
+      bg2csData.ld_audio = ld_audio[ld_audio_domain];
+    let nofix_msg_domain = matchUrlDomain(Object.keys(nofix_msg), url);
+    if (nofix_msg_domain)
+      bg2csData.nofix_msg = nofix_msg[nofix_msg_domain];
     let add_ext_link_domain = matchUrlDomain(Object.keys(add_ext_link), url);
     if (add_ext_link_domain)
       bg2csData.add_ext_link = add_ext_link[add_ext_link_domain];
@@ -1355,7 +1352,7 @@ if (ext_chromium) {
       cs_local = 'en';
     else if (hostname.match(/\.(ar|br|cl|mx|pe|uy)$/) || matchUrlDomain(['abcmais.com', 'clarin.com', 'cronista.com', 'elespectador.com', 'elmercurio.com', 'eltiempo.com', 'eltribuno.com', 'eluniverso.com', 'exame.com', 'globo.com', 'lasegunda.com', 'latercera.com', 'milenio.com', 'nacion.com', 'revistaoeste.com', 'semana.com'], url))
       cs_local = 'es.pt';
-    else if ((hostname.match(/\.(de|at|ch)$/) && !matchUrlDomain(grouped_sites['###_ch_esh_medias'].concat(['letemps.ch']), url)) || matchUrlDomain(['diepresse.com', 'faz.net', 'handelsblatt.com', 'ostdeutscheallgemeine.com', 'wochenblatt.com'], url))
+    else if ((hostname.match(/\.(de|at|ch)$/) && !matchUrlDomain(grouped_sites['###_ch_esh_medias'].concat(['letemps.ch']), url)) || matchUrlDomain(['diepresse.com', 'faz.net', 'handelsblatt.com', 'ostdeutscheallgemeine.com', 'topagrar.com'], url))
       cs_local = 'de';
     else if (hostname.match(/\.(dk|fi|se)$/))
       cs_local = 'fi.se';
@@ -1477,7 +1474,7 @@ if (ext_chromium) {
     }
   }
 
-  var set_var_sites = ['automobilwoche.de', 'journaldemontreal.com', 'journaldequebec.com', 'lepoint.fr', 'lexpress.fr', 'nzherald.co.nz'];
+  var set_var_sites = ['automobilwoche.de', 'journaldemontreal.com', 'journaldequebec.com', 'lepoint.fr', 'nzherald.co.nz'].concat(grouped_sites['###_za_arena']);
   function runOnTab_once_var(tab) {
     let tabId = tab.id;
     let url = tab.url;
@@ -1715,6 +1712,8 @@ if (matchUrlDomain(change_headers, details.url) && !ignore_types.includes(detail
     let randomIP_val;
     if (random_ip[domain_random] === 'eu')
       randomIP_val = randomIP(185, 185);
+    else if (random_ip[domain_random] === 'private_lan')
+      randomIP_val = randomIP(10, 10);
     else
       randomIP_val = randomIP();
     requestHeaders.push({

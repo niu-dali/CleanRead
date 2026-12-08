@@ -1,6 +1,6 @@
 {
   "###_remove_sites": {
-    "cs_code": "euractiv.com, examtopics.com, falter.at, sifted.eu, thecatholicherald.com, group_de_ozg, ###_custom_4.4.6.4",
+    "cs_code": "businessinsider.de, postandcourier.com, thedailymash.co.uk, group_fr_gothamcity, ###_au_news_corp, ###_au_news_corp_c, ###_custom_4.4.8.2",
     "domain": "###"
   },
   "21news.be": {
@@ -190,13 +190,6 @@
     "domain": "bulletinquotidien.fr",
     "useragent": "googlebot"
   },
-  "Businessinsider.de": {
-    "add_ext_link": "div.piano-article__paywall|div.piano-article__content",
-    "add_ext_link_type": "google_search_tool",
-    "allow_cookies": 1,
-    "block_regex": "\\.piano\\.io",
-    "domain": "businessinsider.de"
-  },
   "Businesslive.co.za": {
     "add_ext_link": "div#comment-shield|div.article-info-container",
     "add_ext_link_type": "google_search_tool",
@@ -205,13 +198,14 @@
   },
   "Businesstoday.in": {
     "allow_cookies": 1,
-    "cs_code": "[{\"hide_elem\":\"div#magazinePayWallStrip\"}]",
+    "cs_code": "[{\"hide_elem\":\"div#magazinePayWallStrip,div.top_add_section,div.amp_top_ad\"}]",
     "domain": "businesstoday.in",
     "remove_cookies": 1
   },
   "CH Media (flex)": {
     "add_ext_link": "div.paywall-limio|div#article-header",
     "add_ext_link_type": "google_search_tool",
+    "allow_cookies": 1,
     "cs_code": "[{\"cond\":\"div#article-header\", \"rm_attrib\":\"class\"}]",
     "domain": "###_ch_media",
     "group": "aargauerzeitung.ch,luzernerzeitung.ch,tagblatt.ch"
@@ -267,7 +261,7 @@
   "Clareecho.ie": {
     "allow_cookies": 1,
     "block_regex": "\\.flip-pay\\.com",
-    "cs_code": "[{\"cond\":\"div.td-post-content\", \"rm_class\": \"td-post-content\"}]",
+    "cs_code": "[{\"cond\":\"div.td-post-content\", \"rm_class\": \"td-post-content\"}, {\"hide_elem\":\"div.code-block\"}]",
     "domain": "clareecho.ie"
   },
   "Climatechangenews.com": {
@@ -304,6 +298,12 @@
     "block_regex": "\\/steadyhq\\.com",
     "domain": "craftscouncil.org.uk"
   },
+  "DK Medier Group (flex)": {
+    "add_ext_link": "article form|article",
+    "add_ext_link_type": "google_search_tool",
+    "allow_cookies": 1,
+    "domain": "###_dk_medier"
+  },
   "Dagen.no": {
     "allow_cookies": 1,
     "domain": "dagen.no",
@@ -314,6 +314,11 @@
     "block_regex": "\\.dailycaller\\.com\\/functions\\/v1\\/getExperiences",
     "cs_code": "[{\"hide_elem\":\"div#ad-container-wrapper\"}]",
     "domain": "dailycaller.com"
+  },
+  "Dailymaverick.co.za (regwall)": {
+    "allow_cookies": 1,
+    "block_regex": "\\.dailymaverick\\.co\\.za\\/_astro\\/subscription-status.+\\.js",
+    "domain": "dailymaverick.co.za"
   },
   "Dailysceptic.org": {
     "allow_cookies": 1,
@@ -329,6 +334,18 @@
     "allow_cookies": 1,
     "domain": "denhaagcentraal.net",
     "useragent": "googlebot"
+  },
+  "Denikn.cz (audio only)": {
+    "allow_cookies": 1,
+    "cs_code": "[{\"hide_elem\":\"div.n3_lock,div.n3_bar\"}]",
+    "domain": "denikn.cz",
+    "ld_audio": "div#e_lock__hard|div.n3_audio|1"
+  },
+  "Dennikn.sk (audio only)": {
+    "allow_cookies": 1,
+    "cs_code": "[{\"hide_elem\":\"div.n3_lock\"}]",
+    "domain": "dennikn.sk",
+    "ld_audio": "div#e_lock__hard|div.n3_audio|1"
   },
   "Derpatriot.de": {
     "allow_cookies": 1,
@@ -386,9 +403,9 @@
     "allow_cookies": 1,
     "domain": "e24.no"
   },
-  "Economist.com (not video/insider)": {
+  "Economist.com (interactives only)": {
     "add_ext_link": "div#tp-regwall|main p[data-component='paragraph']",
-    "add_ext_link_type": "google_search_tool",
+    "add_ext_link_type": "freedium",
     "allow_cookies": 1,
     "block_regex": "(\\/zephr\\/feature|\\.economist\\.com\\/(latest\\/wall-ui|script)\\.js)",
     "block_regex_ignore_default": 1,
@@ -456,6 +473,12 @@
     "allow_cookies": 1,
     "domain": "euroinvestor.dk",
     "useragent": "googlebot"
+  },
+  "Euromoney.com": {
+    "add_ext_link": "div.paywall|article",
+    "add_ext_link_type": "google_search_tool",
+    "allow_cookies": 1,
+    "domain": "euromoney.com"
   },
   "Eurotransport.de (refresh)": {
     "allow_cookies": 1,
@@ -557,11 +580,6 @@
     "cs_clear_lclstrg": 1,
     "domain": "ground.news"
   },
-  "Group_au_news_corp (GST)": {
-    "allow_cookies": 1,
-    "domain": "group_au_news_corp",
-    "group": "cairnspost.com.au,geelongadvertiser.com.au,goldcoastbulletin.com.au,ntnews.com.au,thechronicle.com.au,themercury.com.au,townsvillebulletin.com.au"
-  },
   "Group_be_roularta": {
     "add_ext_link": "div.skeleton-paragraph|div.paywalled",
     "add_ext_link_type": "google_search_tool",
@@ -621,7 +639,7 @@
     "group": "naiz.eus,mediabask.eus"
   },
   "Group_fi_sanoma": {
-    "add_ext_link": "article.paywall|section.article-body",
+    "add_ext_link": "div.paywall-section|section.article-body",
     "add_ext_link_type": "google_search_tool",
     "allow_cookies": 1,
     "domain": "group_fi_sanoma",
@@ -632,12 +650,6 @@
     "block_regex": "\\.qiota\\.com",
     "domain": "group_fr_gazettes_associees",
     "group": "lagazettedemontpellier.fr,lagazettedenimes.fr"
-  },
-  "Group_fr_gothamcity": {
-    "allow_cookies": 1,
-    "domain": "group_fr_gothamcity",
-    "group": "gothamcity.fr,gothamcity.ch",
-    "ld_json_url": "div.wp-block-group|div.excerpt"
   },
   "Group_fr_indigo": {
     "add_ext_link": "div#landing|div.article-main",
@@ -1027,7 +1039,8 @@
   "Lasvegasadvisor.com": {
     "allow_cookies": 1,
     "block_regex": "\\.lasvegasadvisor\\.com\\/(opt\\/.+|js\\/access\\.min)\\.js",
-    "domain": "lasvegasadvisor.com"
+    "domain": "lasvegasadvisor.com",
+    "ld_json_url": "div.entry-content>script|div.entry-content>noscript"
   },
   "Lataco.com": {
     "allow_cookies": 1,
@@ -1046,11 +1059,12 @@
     "cs_code": "[{\"cond\":\"body.blocked\", \"rm_class\":\"blocked\"}, {\"cond\":\"hr.pw-separator\", \"rm_class\":\"pw-separator\"}]",
     "domain": "lavozdegalicia.es"
   },
-  "Legal Benchmarking Group (flex)": {
-    "add_ext_link": "div.paywall|div.ArticlePage-articleContainer ",
+  "Legal Benchmarking Group": {
+    "add_ext_link": "div.paywall|article",
     "add_ext_link_type": "google_search_tool",
     "allow_cookies": 1,
-    "domain": "###_uk_legal_benchmarking_group"
+    "domain": "###_uk_legal_benchmarking_group",
+    "group": "iflr.com,internationaltaxreview.com,managingip.com"
   },
   "Legalbites.in": {
     "allow_cookies": 1,
@@ -1067,6 +1081,13 @@
     "allow_cookies": 1,
     "block_regex": "js\\.pelcro\\.com",
     "domain": "lesaffaires.com"
+  },
+  "Lexpress.fr (audio-only)": {
+    "allow_cookies": 1,
+    "block_regex": "\\.tinypass\\.com",
+    "cs_code": "[{\"hide_elem\":\"div[class^='block_pub'],div[class^='bottom-bar'], div.teads__block,div.ban-bottom,div[class^='placeholder--ban-atf']\"}]",
+    "domain": "lexpress.fr",
+    "ld_audio": "div.etx_embed_player--disabled svg|div.etx_embed_player--disabled|1"
   },
   "Liga.net (text only)": {
     "allow_cookies": 1,
@@ -1137,7 +1158,8 @@
     "domain": "marketnews.com"
   },
   "Marketscreener.com (free articles only)": {
-    "domain": "marketscreener.com"
+    "domain": "marketscreener.com",
+    "nofix_msg": "div[class$='_paywall-paywall-overlay']|article"
   },
   "Media Group Westfalen (flex)": {
     "add_ext_link": "h2.article__title>span.plus-icon|article>header",
@@ -1405,11 +1427,6 @@
     "cs_code": "[{\"cond\":\"picture[class*='image-loading-blur-']\", \"rm_elem\":1}, {\"hide_elem\":\"aside.bg-paper-200\"}]",
     "domain": "politiken.dk"
   },
-  "Postandcourier.com": {
-    "allow_cookies": 1,
-    "block_regex": "\\.piano\\.io",
-    "domain": "postandcourier.com"
-  },
   "Prensa.com": {
     "allow_cookies": 1,
     "block_host_perm_add": "corprensa.com",
@@ -1424,6 +1441,7 @@
   "Pressgazette.co.uk": {
     "allow_cookies": 1,
     "block_regex": "\\.flip-pay\\.com",
+    "cs_code": "[{\"hide_elem\":\"div.ad\"}]",
     "domain": "pressgazette.co.uk"
   },
   "Psychologie-heute.de": {
@@ -1471,6 +1489,11 @@
   "Quickmath.com": {
     "domain": "quickmath.com"
   },
+  "Racenet.com.au": {
+    "allow_cookies": 1,
+    "domain": "racenet.com.au",
+    "ld_json": "div.news-breach__wrapper|div.news-breach__brief"
+  },
   "Racketmn.com": {
     "allow_cookies": 1,
     "block_regex": "\\/racketmn\\.com\\/_next\\/.+\\/%5BsiteSlug.+\\.js",
@@ -1484,7 +1507,8 @@
   "Rapporteur.com (free articles only)": {
     "allow_cookies": 1,
     "block_regex": "\\.flip-pay\\.com",
-    "domain": "rapporteur.com"
+    "domain": "rapporteur.com",
+    "nofix_msg": "div.fp-pro|article"
   },
   "Rawstory.com": {
     "allow_cookies": 1,
@@ -1770,11 +1794,6 @@
     "cs_code": "[{\"cond\":\"div.restricted_message\", \"elems\": [{\"cond\":\"div.story,div#subscription_paid_message,div#footer_login_wall\", \"rm_elem\":1}, {\"cond\":\"div.paywall-content\", \"rm_attrib\":\"class\"}]}]",
     "domain": "thecore.in"
   },
-  "Thedailymash.co.uk": {
-    "allow_cookies": 1,
-    "block_regex": "\\.flip-pay\\.com",
-    "domain": "thedailymash.co.uk"
-  },
   "Theday.com": {
     "allow_cookies": 1,
     "block_regex": "js\\.pelcro\\.com",
@@ -2000,7 +2019,7 @@
     "domain": "washingtontimes.com"
   },
   "Watch Media Group (flex)": {
-    "add_ext_link": "article[data-sentry-component='Card']|article figure",
+    "add_ext_link": "div.paywall|main figure",
     "add_ext_link_type": "google_search_tool",
     "allow_cookies": 1,
     "domain": "###_dk_watch_media"

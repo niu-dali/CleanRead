@@ -76,14 +76,17 @@ window.setTimeout(function () {
         group = '###_cl_elmercurio_local';
         nofix = 1;
       }
-    } else if (hostname.match(/\.(de|at|ch)$/) || matchDomain(['fashionmagazine.it', 'foodservice24.pl', 'handelextra.pl', 'horizont.net', 'lebensmittelzeitung.net', 'mmponline.pl', 'textiletechnology.net', 'weltbuehne.com'])) {
+    } else if (hostname.match(/\.(de|at|ch)$/) || matchDomain(['agrarheute.com', 'fashionmagazine.it', 'foodservice24.pl', 'handelextra.pl', 'horizont.net', 'lebensmittelzeitung.net', 'mmponline.pl', 'textiletechnology.net', 'weltbuehne.com'])) {
       if (matchDomain(['berliner-kurier.de', 'weltbuehne.com']))
         group = '###_de_berliner_verlag';
       else if (document.querySelector('head > meta[name="tdm-policy"][content^="https://www.dfv.de"]'))
         group = '###_de_dfv_medien';
-      else if (hostname.endsWith('.de')) {
+      else if (hostname.endsWith('.de') || matchDomain('agrarheute.com')) {
         if (matchDomain(['bergstraesser-anzeiger.de', 'fnweb.de', 'mannheimer-morgen.de', 'schwetzinger-zeitung.de'])) {
           group = '###_de_haas_medien';
+          nofix = 1;
+        } else if (matchDomain('agrarheute.com') || document.querySelector('footer a[href^="https://www.dlv.de/"]')) {
+          group = '###_de_dlv';
           nofix = 1;
         } else if (document.querySelector('head > link[href*=".rndtech.de/"]'))
           group = '###_de_madsack';
@@ -105,9 +108,9 @@ window.setTimeout(function () {
           group = '###_ch_media'; // custom
       }
     } else if (hostname.endsWith('.dk')) {
-      if (matchDomain(['doi.dk']) || document.querySelector('div#footer > div.row > div.col > a[href="https://www.dkmedier.dk"]'))
-        group = '###_dk_medier';
-      else if (hostname.endsWith('watch.dk') && document.querySelector('head > link[as="image"][imagesrcset^="https://photos.watchmedier.dk/"]'))
+      if (document.querySelector('footer a[href^="https://www.dkmedier.dk"]'))
+        group = '###_dk_medier'; // custom
+      else if (hostname.endsWith('watch.dk') && document.querySelector('footer a[href^="https://watchmedier.dk"]'))
         group = '###_dk_watch_media'; // custom
     } else if (hostname.match(/\.(es|cat)$/) || matchDomain(['diariocordoba.com', 'elperiodicodearagon.com', 'elperiodicoextremadura.com', 'elperiodicomediterraneo.com', 'emporda.info'])) {
       if (document.querySelector('head > link[href*="/estaticos-cdn."]'))
@@ -154,7 +157,7 @@ window.setTimeout(function () {
       else if (matchDomain(['bike-eu.com']) || document.querySelector('head > link[rel="dns-prefetch"][href^="https://vmn-"][href$="imgix.net"]'))
         group = '###_nl_vmnmedia';
     } else if (hostname.endsWith('.no')) {
-      if (hostname.endsWith('watch.no') && document.querySelector('head > link[as="image"][imagesrcset^="https://photos.watchmedier.dk/"]'))
+      if (hostname.endsWith('watch.no') && document.querySelector('footer a[href^="https://watchmedia.no/"]'))
         group = '###_dk_watch_media'; // custom
     } else if (hostname.endsWith('.se')) {
       if (document.querySelector('footer a[href="https://ernamedia.se"]'))
@@ -178,15 +181,12 @@ window.setTimeout(function () {
         group = '###_uk_william_reed';
       else if (matchDomain(['footballleagueworld.co.uk']))
         group = '###_ca_valnet';
-    } else if (hostname.endsWith('co.za')) {
-      if (matchDomain(['dailydispatch.co.za', 'sowetan.co.za', 'theherald.co.za']))
-        group = '###_za_arena';
     } else if (hostname.match(/\.(ca|com|net|news|org)$/)) {
       if (matchDomain(['latribune.ca', 'lavoixdelest.ca', 'ledroit.com', 'ledroitfranco.com', 'lenouvelliste.ca', 'lequotidien.com']))
         group = '###_ca_gcm';
       else if (document.querySelector('footer li > a[href*=".postmedia.com/"]'))
         group = '###_ca_postmedia';
-      else if (document.querySelector('div.asp_logo > a > img[src$="aspermont.png"]')) {
+      else if (document.querySelector('div.asp_logo > a > img[alt="aspermont-logo"]')) {
         group = '###_uk_aspermont';
         nofix = 1;
       } else if (document.querySelector('head > script[src*=".axate.io/"], head > script[src*=".agate.io/"]'))
@@ -212,7 +212,7 @@ window.setTimeout(function () {
         group = '###_usa_hearst_comm';
       else if (document.querySelector('head > script[src*=".townnews.com/leetemplates.com/"]'))
         group = '###_usa_lee_ent';
-      else if (document.querySelector('head > meta[name="tncms-access-version"]'))
+      else if (document.querySelector('head > meta[name="tncms-access-version"], head > meta[property="og:image"][content*=".townnews.com/"]'))
         group = '###_usa_townnews';
       else if (document.querySelector('head > link[href^="https://mcclatchy-d.openx.net"], footer a[href^="https://www.mcclatchy.com/privacy-policy"]'))
         group = '###_usa_mcc';
@@ -231,8 +231,8 @@ window.setTimeout(function () {
           group = '###_fr_synerj';
         else if (matchDomain(['argusdelassurance.com']))
           group = '###_fr_groupe_infopro';
-        else if (matchDomain(['iflr.com', 'internationaltaxreview.com', 'managingip.com']))
-          group = '###_uk_legal_benchmarking_group'; // custom
+        else if (document.querySelector('footer a[href^="https://www.mediaconcierge.co.uk"]'))
+          group = '###_uk_iconic_media';
         else if (document.querySelector('footer a[href^="https://www.lbresearch.com"]')) {
           group = '###_uk_law_business_research';
           nofix = 1;

@@ -249,18 +249,7 @@ else if (matchDomain(['rp.pl', 'parkiet.com'])) {
   }
 }
 
-else if (matchDomain(['wyborcza.biz', 'wyborcza.pl', 'wysokieobcasy.pl', 'magazyn-kuchnia.pl'])) {
-  func_post = function () {
-    let block_quotes = document.querySelectorAll('blockquote > a[href]');
-    for (let elem of block_quotes) {
-      if (!elem.innerText.trim())
-        elem.innerText = elem.href;
-    }
-    let empty_spans = document.querySelectorAll('figure > a > span:empty');
-    removeDOMElement(...empty_spans);
-    let ads = 'div[style^="min-height:"]';
-    hideDOMStyle(ads, 2);
-  }
+else if (matchDomain(['wyborcza.biz', 'wyborcza.pl', 'wysokieobcasy.pl'])) {
   let url = window.location.href;
   let paywall_sel = 'div.article--content-fadeout';
   let paywall = document.querySelector(paywall_sel);
@@ -269,7 +258,6 @@ else if (matchDomain(['wyborcza.biz', 'wyborcza.pl', 'wysokieobcasy.pl', 'magazy
     let article = document.querySelector(article_sel);
     if (article)
       article.before(googleSearchToolLink(url));
-    getArchive(url, paywall_sel, {rm_attrib: 'class'}, article_sel, '', 'div.body > div:not([style*="background-color:"]):not([old-position]):not([name]):not([id])');
   }
   let ads = 'div[id^="adUnit"], div[id^="ads-"]';
   hideDOMStyle(ads);

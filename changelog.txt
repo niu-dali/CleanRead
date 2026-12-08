@@ -3,10 +3,57 @@ Changelog Bypass Paywalls Clean - Chrome
 Updates (install zip/crx-file): https://gitflic.ru/project/magnolia1234/bpc_uploads (or check X/Nitter)
 
 Post-release
+
+* v4.5.1.0 (2026-12-06)
+Add Australia News Corp
+Add Business Insider.de
+Add The Halifax Herald (Postmedia Network)
+Add The Post and Courier
+Remove Deccan Herald
+Remove DK Medier Group
+Fix Arena Holdings (var_fusion)
+Fix Business Insider (audio-tts)
+Fix DiariodeNavarra.es (css)
+Fix Die Presse (css)
+Fix Foreign Policy (audio-tts)
+Fix Handelsblatt (GST-timing)
+Fix Il Sole 24 Ore (js)
+Fix Mediahuis Belgie (cookie)
+Fix MediaNews Group (css)
+Fix Postmedia Network (ld_json_url)
+Fix The Buffalo News (css)
+Fix The Economic Times (bot - mv3)
+Fix The West Australian (main image)
+Fix Towards Data Science (js - regwall)
+Fix Tribune Publishing (css)
+
+* v4.5.0.0 (2026-11-22)
+Remove Australia News Corp
+Remove EUobserver
+Remove Kompas.id
+Remove L'Express.fr
+Remove Linda.nl
+Remove Magazyn-kuchnia.pl (no paywall)
 Remove Nd.nl
-Fix Australia News Corp (limit domains)
+Remove The Hill Times
+Fix Blaze Media (js)
+Fix Bonnier News Group (fetch from archive.is)
 Fix Challenges.fr (json & js-inline)
+Fix Financial Times (videos - archive.is)
+Fix Landwirtschaftsverlag (css)
+Fix Madsack Mediengruppe (images & audio-tts)
+Fix Maine Trust for Local News (js)
+Fix National Review (cookie)
+Fix Piaui.uol.com.br (audio-tts)
 Fix Puck.news (css)
+Fix South China Morning Post (audio-tts)
+Fix The Daily Beast (bot - archive)
+Fix The Independent (video)
+Fix Welt.de (js)
+Fix Wiwo.de (js)
+Fix WSJ (referer-only & live coverage/chart)
+Fix Wyborcza.pl Group (header)
+Update custom sites (ld_audio)
 
 * v4.4.9.0 (2026-11-08)
 Remove Bnn.de
@@ -955,7 +1002,7 @@ Fix Times of India (css)
 
 * v3.9.6.0 (2024-12-08)
 Add Autocar.co.uk
-Add Diariodenavarra.es
+Add DiariodeNavarra.es
 Add Dn.pt
 Add ilManifesto.it
 Add Sciences Humaines (FR)

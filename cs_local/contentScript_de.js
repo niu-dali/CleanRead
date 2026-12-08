@@ -2,7 +2,7 @@
 
 var de_funke_medien_domains = ['abendblatt.de', 'braunschweiger-zeitung.de', 'harzkurier.de', 'ikz-online.de', 'morgenpost.de', 'nrz.de', 'otz.de', 'thueringer-allgemeine.de', 'tlz.de', 'waz.de', 'wp.de', 'wr.de'];
 var de_ippen_media_domains = ['fr.de', 'merkur.de', 'ovb-online.de'];
-var de_lv_domains = ['profi.de', 'wochenblatt.com'];
+var de_lv_domains = ['profi.de', 'topagrar.com'];
 var de_madsack_domains = ['haz.de', 'kn-online.de', 'ln-online.de', 'lvz.de', 'maz-online.de', 'neuepresse.de', 'ostsee-zeitung.de', 'rnd.de', 'saechsische.de'];
 var de_motor_presse_domains = ['aerokurier.de', 'auto-motor-und-sport.de', 'flugrevue.de', 'motorradonline.de', 'womenshealth.de'];
 var de_rp_medien_domains = ['ga.de', 'rp-online.de', 'saarbruecker-zeitung.de', 'volksfreund.de'];
@@ -171,8 +171,11 @@ else if (matchDomain('bild.de')) {
       if (!elem.innerText.length)
         removeDOMElement(elem);
     let article = document.querySelector('main > article');
-    if (article && article.innerText.length < 1000)
-      header_nofix('h2', '', 'BPC > no archive-fix');
+    if (article) {
+      removeDOMElement(article.querySelector('aside'));
+      if (article.innerText.length < 1500)
+        header_nofix('h2', '', 'BPC > no archive-fix');
+    }
     let ads = 'article aside > span';
     hideDOMStyle(ads, 2);
   }
@@ -198,6 +201,11 @@ else if (matchDomain('boersen-zeitung.de')) {
   }, 1000);
 }
 
+else if (matchDomain('businessinsider.de')) {
+  let ads = 'div.ods-ads__superbanner, div[data-inline="ad"], div.adup-wrap,div.ods-ads__inpage';
+  hideDOMStyle(ads);
+}
+
 else if (matchDomain('cicero.de')) {
   if (!window.location.search.startsWith('?amp')) {
     let url = window.location.href;
@@ -207,9 +215,11 @@ else if (matchDomain('cicero.de')) {
 }
 
 else if (matchDomain('diepresse.com')) {
-  let paywall = document.querySelector('div.premium-content.hide');
-  if (paywall)
+  let paywall = document.querySelector('div.premium-content');
+  if (paywall) {
     paywall.removeAttribute('class');
+    paywall.removeAttribute('hidden');
+  }
   hideDOMStyle('div.paywall-container, div.ad');
 }
 
@@ -287,8 +297,12 @@ else if (matchDomain('faz.net')) {
             }
           }
         }
-      } else
-        header_nofix('div.story-content[data-module="text"]');
+      } else {
+        let url = window.location.href;
+        let article = document.querySelector('div.story-content[data-module="text"], p.copy');
+        if (article)
+          (article.firstChild || article).before(googleSearchToolLink(url));
+      }
     }
   }
   }, 1000);
@@ -330,20 +344,24 @@ else if (matchDomain('freiepresse.de')) {
 }
 
 else if (matchDomain('handelsblatt.com')) {
-  let paywall = document.querySelector('app-paywall[style="display: block;"]');
-  if (paywall) {
-    removeDOMElement(paywall);
-    let article = document.querySelector('article');
-    if (article) {
-      let url = window.location.href;
-      article.after(googleSearchToolLink(url));
-      header_nofix('article', '', 'BPC > refresh page');
+  let paid = document.querySelector('header app-paid-marker');
+  if (paid) {
+    for (let i = 0; i < 5; i++) {
+      setTimeout(function () {
+        let paywall = document.querySelector('app-paywall[style="display: block;"]');
+        if (paywall) {
+          removeDOMElement(paywall, document.querySelector('div#bpc_archive'));
+          let article = document.querySelector('app-storyline-elements');
+          if (article) {
+            let url = window.location.href;
+            article.before(googleSearchToolLink(url));
+          }
+        }
+      }, (i + 1) * 1000);
     }
   }
   window.localStorage.removeItem('HB.METERING');
-  let related_topics = document.querySelector('app-storyline-related-topics');
-  let overlay = document.querySelector('div[id^="sp_message_container_"]');
-  removeDOMElement(overlay, related_topics);
+  hideDOMStyle('app-storyline-related-topics, div[id^="sp_message_container_"], app-ai-summary, app-loading-spinner', 2);
   let noscroll = document.querySelector('html[class]');
   if (noscroll)
     noscroll.removeAttribute('class');
@@ -880,6 +898,7 @@ else if (matchDomain('welt.de')) {
       hideDOMStyle(audio_tts, 2);
       podcast_sel = 'div[id] > ' + podcast_sel;
     }
+    hideDOMStyle('section[aria-label="Audioplayer"]', 3);
     let podcasts = document.querySelectorAll(podcast_sel);
     for (let podcast of podcasts) {
       let player = podcast.querySelector('div > button#play-button');
@@ -1075,17 +1094,26 @@ else if (matchDomain(de_funke_medien_domains)) {
 }
 
 else if (matchDomain(de_lv_domains)) {
-  let paywall = document.querySelector('div[id^="paymentprocess-"]');
-  if (paywall) {
-    let intro = document.querySelector('div.m-paywall__textFadeOut');
-    removeDOMElement(paywall, intro);
-    let div_hidden = document.querySelector('div.paywall-full-content[style]');
-    if (div_hidden) {
-      div_hidden.removeAttribute('class');
-      div_hidden.removeAttribute('style');
+ if (matchDomain('profi.de')) {
+    let paywall = document.querySelectorAll('div.paragraph-paywall');
+    if (paywall.length) {
+      let intro = document.querySelector('div.container-lg > div.paragraph-text');
+      removeDOMElement(...paywall, intro);
+      let article_hidden = document.querySelector('div.container-lg > div.hidden');
+      if (article_hidden) {
+        article_hidden.removeAttribute('class');
+      }
+    }
+  } else if (matchDomain('topagrar.com')) {
+    let paywall = document.querySelector('div.paywall-full-content[style]');
+    if (paywall) {
+      let intro = document.querySelector('div.m-paywall__textFadeOut');
+      removeDOMElement(intro);
+      paywall.removeAttribute('class');
+      paywall.removeAttribute('style');
     }
   }
-  let ads = 'div.adZone';
+  let ads = 'div.adZone, div#self-promotion';
   hideDOMStyle(ads);
 }
 
@@ -1145,6 +1173,15 @@ else if (matchDomain(de_madsack_domains) || document.querySelector('link[href*="
           try {
             let json = JSON.parse(fusion_script.text.split('Fusion.globalContent=')[1].split(';Fusion.')[0]);
             if (json) {
+              if (json.audio && json.audio.url) {
+                let audio_tts = document.querySelector('div[class] > div[data-actionbar-button]');
+                if (audio_tts) {
+                  let audio_new = document.createElement('audio');
+                  audio_new.src = json.audio.url;
+                  audio_new.setAttribute('controls', '');
+                  audio_tts.parentNode.parentNode.replaceChild(audio_new, audio_tts.parentNode);
+                }
+              }
               let article_top = article.querySelector('p');
               if (article_top) {
                 let style_height = 'height: auto;';
@@ -1175,6 +1212,10 @@ else if (matchDomain(de_madsack_domains) || document.querySelector('link[href*="
                   }
                   article.append(info);
                 }
+                let img_header_url = window.location.origin + '/resizer/v2/{id}.jpg?auth={auth}';
+                let img_header = document.querySelector('header > figure img[src]');
+                if (img_header && img_header.src.match(/\/\w+\.jpe?g/))
+                  img_header_url = img_header.src.split(/\/\w+\.jpe?g/)[0] + '/{id}.jpg?auth={auth}';
                 let first_par = true;
                 let pars = json.elements;
                 for (let par of pars) {
@@ -1186,8 +1227,12 @@ else if (matchDomain(de_madsack_domains) || document.querySelector('link[href*="
                     sub_elem.style = 'font-family: \'DIN Next LT Pro\', Arial, Roboto, sans-serif; font-weight:bold; letter-spacing:-0.25px; font-size:22px; padding-bottom:4px; height: auto;';
                     elem.appendChild(sub_elem);
                   } else if (par.type === 'image') {
-                    if (par.imageInfo) {
-                      elem = makeFigure(par.imageInfo.src, par.imageInfo.caption + '\r\n' + par.imageInfo.credit, {style: 'width:100%', alt: par.imageInfo.alt}, {style: 'font-family: Inter, Arial, Roboto, sans-serif; font-size: 12px; line-height: 16px; padding: 0px;'});
+                    let img_info = par.imageInfo;
+                    if (img_info && img_info.id && img_info.auth && Object.values(img_info.auth)[0]) {
+                      if (img_info.fileExtension)
+                        img_header_url = img_header_url.replace('.jpg', '.' + img_info.fileExtension);
+                      let img_src = img_header_url.replace('{id}', img_info.id).replace('{auth}', Object.values(img_info.auth)[0]);
+                      elem = makeFigure(img_src, img_info.caption + '\r\n' + img_info.credit, {style: 'width:100%', alt: img_info.alt}, {style: 'font-family: Inter, Arial, Roboto, sans-serif; font-size: 12px; line-height: 16px; padding: 0px;'});
                     }
                   } else if (par.type === 'list' && par.list.items) {
                     let sub_elem = document.createElement('ul');
