@@ -251,11 +251,17 @@ push_session_rule = function (rule, rule_id) {
   sesRuleIds.push(rule_id);
 }
 
-update_session_rules = function (rules, rule_ids) {
-  ext_api.declarativeNetRequest.updateSessionRules({
-    addRules: rules,
-    removeRuleIds: rule_ids
-  }, );
+update_session_rules = function (rules, rule_ids, callback) {
+  try {
+    ext_api.declarativeNetRequest.updateSessionRules({
+      addRules: rules,
+      removeRuleIds: rule_ids
+    }, function () {
+      if (callback) callback(!(ext_api.runtime && ext_api.runtime.lastError));
+    });
+  } catch (err) {
+    if (callback) callback(false);
+  }
 }
 
 add_session_rule = function (domain, rule, blockedRegexes_rule = '', blockedRegexesGeneral_rule = '', blockedJsInline_rule = '', use_headers_filter_obj_rule = '') {
@@ -727,7 +733,7 @@ var domain_id = 0;
 var sesRules = [];
 var sesRuleIds = [];
 
-function set_rules(sites, sites_updated, sites_custom) {
+function set_rules(sites, sites_updated, sites_custom, skipRuleApply) {
   initSetRules();
   let prev_rule_id = rule_id;
   if (ext_manifest_version === 3)
@@ -822,12 +828,16 @@ function set_rules(sites, sites_updated, sites_custom) {
   blockedJsInlineDomains = Object.keys(blockedJsInline);
   if (ext_manifest_version === 2)
     disableJavascriptInline();
-  else if (ext_manifest_version === 3)
-    update_session_rules(sesRules, sesRuleIds);
+  else if (ext_manifest_version === 3 && !skipRuleApply)
+    update_session_rules(sesRules, sesRuleIds, function (ok) {
+      if (ok && ext_api.storage && ext_api.storage.session) {
+        try { ext_api.storage.session.set({ bpcSessionRulesReady: true }); } catch (err) { /* ignore */ }
+      }
+    });
   use_random_ip = Object.keys(random_ip);
   change_headers = use_google_bot.concat(use_bing_bot, use_facebook_bot, use_useragent_custom, use_headers_custom, use_facebook_referer, use_google_referer, use_twitter_referer, use_referer_custom, use_random_ip);
 
-  if (ext_manifest_version === 3) {
+  if (ext_manifest_version === 3 && !skipRuleApply) {
     let block_rules_length = blockedRegexesDomains.length + blockedJsInlineDomains.length;
     console.log('block_rules: ' + block_rules_length);
     console.log('regex_rules (max. 1000): ' + regex_id);
@@ -886,6 +896,26 @@ function add_grouped_enabled_domains(groups) {
         disabledSites.push(site);
       }
     }
+}
+
+// Service Worker 被挂起后再唤醒时，会话级规则仍保留在当前浏览器会话中；
+// 如果本次浏览器会话已经成功写入过规则，就只重建内存状态，不重复 updateSessionRules。
+function applyInitialRules(sites, sites_updated, sites_custom) {
+  if (ext_manifest_version !== 3 || !ext_api.storage || !ext_api.storage.session) {
+    set_rules(sites, sites_updated, sites_custom);
+    return;
+  }
+  try {
+    ext_api.storage.session.get({ bpcSessionRulesReady: false }, function (items) {
+      // 等待 session 读取期间，storage.onChanged 可能已经用更新的站点配置应用过规则；
+      // 此时不能再用旧的 sites 重算规则，否则会清掉刚写入的规则。
+      if (optionSites !== sites) return;
+      const ready = !!(items && items.bpcSessionRulesReady);
+      set_rules(sites, sites_updated, sites_custom, ready);
+    });
+  } catch (err) {
+    set_rules(sites, sites_updated, sites_custom);
+  }
 }
 
 // Get the enabled sites (from local storage) & set_rules for sites
@@ -976,7 +1006,7 @@ ext_api.storage.local.get({
     gpw_domains = Object.values(defaultSites).filter(x => x.block_regex_general && !x.domain.startsWith('###')).map(x => x.domain);
     rule_excluded_base_domains = disabledSites.filter(x => !x.match(/(^###|_)/) && !gpw_domains.includes(x));
   }
-  set_rules(sites, updatedSites, customSites);
+  applyInitialRules(sites, updatedSites, customSites);
   setTimeout(function () {
   if (!Object.keys(sites).length)
     ext_api.runtime.openOptionsPage();

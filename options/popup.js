@@ -13,30 +13,45 @@ function isRestrictedUrl(url) {
   return /^(chrome|edge|extensions|chrome-extension|moz-extension|about|view-source|devtools):/i.test(url);
 }
 
-ext_api.tabs.query({
-  active: true,
-  currentWindow: true
-}, function (tabs) {
-  let tab = tabs && tabs[0];
-  if (!tab || isRestrictedUrl(tab.url))
-    return;
-  if ((tab.url && ((tab.url === 'about:blank' && tab.title !== 'about:blank') || tab.url.startsWith('https://codebeautify.org/htmlviewer'))) || (!tab.url && ext_chromium && tab.openerTabId)) {
-    let tabId = tab.id;
-    if (ext_manifest_version === 2) {
-      ext_api.tabs.executeScript(tabId, {
-        file: '/options/htmlviewer.js'
-      }, function (res) {
-        if (ext_api.runtime.lastError || res[0]) {
-          return;
-        }
-      });
-    } else if (ext_manifest_version === 3) {
-      ext_api.scripting.executeScript({
-        target: {tabId: tabId},
-        files: ["/options/htmlviewer.js"]
-      }).catch(err => false);
+// 弹窗首帧渲染后再做后台查询/消息通信，避免和弹窗显示争抢主线程。
+function afterPopupPaint(fn) {
+  var called = false;
+  var run = function () {
+    if (called) return;
+    called = true;
+    setTimeout(fn, 0);
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+  // 后台标签页里 requestAnimationFrame 可能不触发，兜底保证仍然执行
+  setTimeout(run, 120);
+}
+
+afterPopupPaint(function () {
+  ext_api.tabs.query({
+    active: true,
+    currentWindow: true
+  }, function (tabs) {
+    let tab = tabs && tabs[0];
+    if (!tab || isRestrictedUrl(tab.url))
+      return;
+    if ((tab.url && ((tab.url === 'about:blank' && tab.title !== 'about:blank') || tab.url.startsWith('https://codebeautify.org/htmlviewer'))) || (!tab.url && ext_chromium && tab.openerTabId)) {
+      let tabId = tab.id;
+      if (ext_manifest_version === 2) {
+        ext_api.tabs.executeScript(tabId, {
+          file: '/options/htmlviewer.js'
+        }, function (res) {
+          if (ext_api.runtime.lastError || res[0]) {
+            return;
+          }
+        });
+      } else if (ext_manifest_version === 3) {
+        ext_api.scripting.executeScript({
+          target: {tabId: tabId},
+          files: ["/options/htmlviewer.js"]
+        }).catch(err => false);
+      }
     }
-  }
+  });
 });
 
 function popup_show_toggle(domain, enabled) {
@@ -63,8 +78,10 @@ function popup_show_toggle(domain, enabled) {
   }
 };
 
-ext_api.runtime.sendMessage({
-  request: 'popup_show_toggle'
+afterPopupPaint(function () {
+  ext_api.runtime.sendMessage({
+    request: 'popup_show_toggle'
+  });
 });
 ext_api.runtime.onMessage.addListener(function (message, sender) {
   if (message.msg === 'popup_show_toggle' && message.data) {

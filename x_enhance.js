@@ -11,7 +11,7 @@
   'use strict';
 
   if (window.top !== window.self) return;
-  const SCRIPT_VERSION = '4.5.1.2';
+  const SCRIPT_VERSION = '4.5.1.3';
   // 扩展重新加载后，旧页面里可能还残留旧版内容脚本；按版本号允许新脚本重新接管
   if (window.__xEnhanceInitializedVersion === SCRIPT_VERSION) return;
   window.__xEnhanceInitializedVersion = SCRIPT_VERSION;
@@ -899,6 +899,11 @@
     const FONT_STORAGE_KEY = 'xFontState';
     const DISPLAY_PREFS_KEY = 'xweb.display';
     const BASE_PX = 15; // X 新网页版正文基准：15px（--x-font-scale: 1）
+    function normalizeTargetPx(px) {
+      const n = Number(px);
+      if (!Number.isFinite(n)) return BASE_PX;
+      return Math.min(32, Math.max(12, Math.round(n)));
+    }
     const NATIVE_PX = {
       xSmall: 13.5,
       small: 14.25,
@@ -1016,13 +1021,22 @@
       return override ? overrideScaleValue() : nativeScaleValue(observedNativeScale);
     }
 
-    function applyScaleStyle(scale) {
+    function scopedScaleCss(scale) {
+      return FONT_SCOPE_STYLE_SELECTOR + ' { --x-font-scale: ' + scale + ' !important; }';
+    }
+
+    function applyScaleStyle(scale, scopedOnly) {
       if (!scale) return;
       styleActive = true;
       const root = document.documentElement;
-      // 同时写内联变量 + 独立样式表：高特异性 + !important，
-      // 即使旧版本内容脚本残留、或 X 自身重写根元素上的 --x-font-scale，效果也不会被顶掉。
-      try { root.style.setProperty('--x-font-scale', scale); } catch (err) { /* ignore */ }
+      try {
+        if (scopedOnly) {
+          // 扩展自定义字号只作用于时间线与帖子内容，不改根变量，避免左侧导航栏跟着缩放
+          root.style.removeProperty('--x-font-scale');
+        } else {
+          root.style.setProperty('--x-font-scale', scale);
+        }
+      } catch (err) { /* ignore */ }
       try {
         if (!overrideStyleEl) {
           const existing = document.getElementById(OVERRIDE_STYLE_ID);
@@ -1035,29 +1049,43 @@
         if (!overrideStyleEl.isConnected) {
           (document.head || root).appendChild(overrideStyleEl);
         }
-        overrideStyleEl.textContent = ':root:root:root, html:root:root { --x-font-scale: ' + scale + ' !important; }';
+        overrideStyleEl.textContent = scopedOnly
+          ? scopedScaleCss(scale)
+          : ':root:root:root, html:root:root { --x-font-scale: ' + scale + ' !important; }';
       } catch (err) { /* ignore */ }
     }
 
     function applyOverrideStyle() {
       if (!override) return;
-      applyScaleStyle(overrideScaleValue());
+      applyScaleStyle(overrideScaleValue(), true);
     }
 
     function applyNativeStyle(scale) {
-      applyScaleStyle(nativeScaleValue(scale));
+      applyScaleStyle(nativeScaleValue(scale), false);
     }
 
     function ensureOverrideApplied() {
       if (!styleActive) return;
       const expected = currentScaleValue();
+      if (override) {
+        const css = scopedScaleCss(expected);
+        let rootInline = '';
+        try { rootInline = document.documentElement.style.getPropertyValue('--x-font-scale').trim(); } catch (err) { /* ignore */ }
+        const connected = !!(overrideStyleEl && overrideStyleEl.isConnected);
+        if (!connected || overrideStyleEl.textContent !== css) {
+          applyScaleStyle(expected, true);
+        } else if (rootInline) {
+          try { document.documentElement.style.removeProperty('--x-font-scale'); } catch (err) { /* ignore */ }
+        }
+        return;
+      }
       let computed = '';
       try {
         computed = getComputedStyle(document.documentElement).getPropertyValue('--x-font-scale').trim();
       } catch (err) { /* ignore */ }
       const connected = !!(overrideStyleEl && overrideStyleEl.isConnected);
       if (!connected || computed !== expected) {
-        applyScaleStyle(expected);
+        applyScaleStyle(expected, false);
       }
     }
 
@@ -1083,6 +1111,46 @@
     };
     const DOM_FS_ATTR = 'data-xe-fs-base';
     const DOM_LH_ATTR = 'data-xe-lh-base';
+    // 字号缩放范围：只覆盖时间线（主栏）、时间线标签（为你推荐/正在关注）与帖子正文；
+    // 左侧导航栏、右侧边栏等保持 X 原始字号。
+    const FONT_SCOPE_STYLE_SELECTOR = '[data-testid="primaryColumn"], main[role="main"] article, article[data-testid="tweet"], [data-testid="tweet"], [role="tablist"], [data-testid="ScrollSnap-List"], [data-testid="tweetText"], .text-lead';
+    const FONT_SCOPE_ROOT_SELECTOR = FONT_SCOPE_STYLE_SELECTOR;
+    const FONT_SCOPE_EXCLUDE_SELECTOR = 'header[role="banner"], nav[aria-label="Primary"], [data-testid="sidebarColumn"], #x-enhance-scroll-top';
+
+    function isFontScopeExcluded(el) {
+      if (!el || !el.closest) return false;
+      try { return !!el.closest(FONT_SCOPE_EXCLUDE_SELECTOR); } catch (err) { return false; }
+    }
+
+    function isInFontScaleScope(el) {
+      if (!el || el.nodeType !== 1 || !el.closest) return false;
+      if (isFontScopeExcluded(el)) return false;
+      try { return !!el.closest(FONT_SCOPE_ROOT_SELECTOR); } catch (err) { return false; }
+    }
+
+    // 取某个容器内最外层的字号作用域根节点（避免 primaryColumn 与其内部 article 重复遍历）
+    function findFontScopeRoots(container) {
+      const scope = container && container.nodeType === 1 ? container : document;
+      const found = [];
+      if (scope.nodeType === 1) {
+        if (isFontScopeExcluded(scope)) return found;
+        try { if (scope.matches && scope.matches(FONT_SCOPE_ROOT_SELECTOR)) found.push(scope); } catch (err) { /* ignore */ }
+      }
+      let nodes = [];
+      try { nodes = scope.querySelectorAll ? scope.querySelectorAll(FONT_SCOPE_ROOT_SELECTOR) : []; } catch (err) { nodes = []; }
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i];
+        if (!isFontScopeExcluded(el)) found.push(el);
+      }
+      return found.filter(function (el) {
+        let p = el.parentElement;
+        while (p && p !== scope.parentElement) {
+          try { if (p.matches && p.matches(FONT_SCOPE_ROOT_SELECTOR)) return false; } catch (err) { /* ignore */ }
+          p = p.parentElement;
+        }
+        return true;
+      });
+    }
     let varScalingSupported = true;
     let domScaleActive = false;
     let domScaleAppliedOnce = false;
@@ -1310,7 +1378,7 @@
       while (stack.length) {
         const el = stack.pop();
         if (!el || el.nodeType !== 1) continue;
-        if (DOM_SKIP_TAGS[el.tagName] || isExtUiElement(el)) continue;
+        if (DOM_SKIP_TAGS[el.tagName] || isExtUiElement(el) || isFontScopeExcluded(el)) continue;
         const existing = domScaledEntries.get(el);
         if (existing) {
           list.push({ el, rec: existing });
@@ -1335,7 +1403,7 @@
       const list = [];
       for (const el of els) {
         if (!el || !el.isConnected || el.nodeType !== 1) continue;
-        if (DOM_SKIP_TAGS[el.tagName] || isExtUiElement(el)) continue;
+        if (DOM_SKIP_TAGS[el.tagName] || isExtUiElement(el) || !isInFontScaleScope(el)) continue;
         const existing = domScaledEntries.get(el);
         if (existing) {
           list.push({ el, rec: existing });
@@ -1353,17 +1421,36 @@
       applyDomList(collectDomEntries(root));
     }
 
+    // 只扫描时间线/帖子正文所在的作用域容器，不触碰左侧导航栏和右侧边栏
+    function scanFontScopes(container) {
+      if (!domScaleActive) return;
+      const roots = findFontScopeRoots(container || document);
+      for (let i = 0; i < roots.length; i++) {
+        scanDomTree(roots[i]);
+      }
+    }
+
     function queueDomNode(node) {
       if (!domScaleActive || !node) return;
       if (node.nodeType === 3) node = node.parentElement;
       if (!node || node.nodeType !== 1 || isExtUiElement(node)) return;
-      domPendingTrees.add(node);
-      scheduleDomFlush();
+      if (isInFontScaleScope(node)) {
+        domPendingTrees.add(node);
+        scheduleDomFlush();
+        return;
+      }
+      // 新节点本身不在时间线内（如 outer 容器），但内部包含时间线/帖子节点时，只扫描其中的作用域节点
+      let roots = [];
+      try { roots = findFontScopeRoots(node); } catch (err) { roots = []; }
+      if (roots.length) {
+        for (let i = 0; i < roots.length; i++) domPendingTrees.add(roots[i]);
+        scheduleDomFlush();
+      }
     }
 
     function queueDomElement(el) {
       if (!domScaleActive || !el || el.nodeType !== 1) return;
-      if (DOM_SKIP_TAGS[el.tagName] || isExtUiElement(el)) return;
+      if (DOM_SKIP_TAGS[el.tagName] || isExtUiElement(el) || !isInFontScaleScope(el)) return;
       domPendingEls.add(el);
       scheduleDomFlush();
     }
@@ -1511,7 +1598,7 @@
         }
         return;
       }
-      scanDomTree(document.body || document.documentElement);
+      scanFontScopes(document);
     }
 
     function scheduleDomScaleUpdate(targetPx, nativePx) {
@@ -1584,7 +1671,7 @@
     }
 
     function applyOverride(px, baseScale) {
-      override = { px, baseScale: baseScale || observedNativeScale || 'normal' };
+      override = { px: normalizeTargetPx(px), baseScale: baseScale || observedNativeScale || 'normal' };
       applyOverrideStyle();
     }
 
@@ -1600,7 +1687,7 @@
           targetPx = NATIVE_PX[native];
           nextOverride = null;
         } else {
-          targetPx = Math.min(32, Math.max(12, Number(next.override.px)));
+          targetPx = normalizeTargetPx(next.override.px);
           nextOverride = { px: targetPx, baseScale: native };
         }
       } else if (next && isNativeScale(next.nativeScale)) {
@@ -1631,10 +1718,15 @@
         return;
       }
       if (next.override && Number.isFinite(Number(next.override.px))) {
-        const px = Math.min(32, Math.max(12, Number(next.override.px)));
+        const px = normalizeTargetPx(next.override.px);
         applyOverride(px, next.override.baseScale || readNativeScale());
         observedNativeScale = readNativeScale();
-        lastPersistedKey = stateKey(next);
+        if (px !== Number(next.override.px)) {
+          lastPersistedKey = '';
+          reportState(true);
+        } else {
+          lastPersistedKey = stateKey(next);
+        }
         return;
       }
       clearInlineOverride();
@@ -1725,7 +1817,14 @@
           if (saved && saved.override && Number.isFinite(Number(saved.override.px))) {
             const baseScale = saved.override.baseScale || 'normal';
             if (baseScale === pageNative) {
-              applyOverride(Math.min(32, Math.max(12, Number(saved.override.px))), baseScale);
+              const px = normalizeTargetPx(saved.override.px);
+              applyOverride(px, baseScale);
+              if (px !== Number(saved.override.px)) {
+                lastPersistedKey = '';
+                finishInit();
+                reportState(true);
+                return;
+              }
               lastPersistedKey = stateKey(saved);
             } else {
               // 离线期间 X 自己的字号被改过：以 X 当前设置为准并清掉扩展覆盖
