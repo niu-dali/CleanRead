@@ -1097,12 +1097,35 @@ ext_api.storage.onChanged.addListener(function (changes, namespace) {
   }
 });
 
+// 重新加载/升级扩展后，已打开的 X 标签页不会自动获得新版内容脚本。
+// 这里主动向现有 X 标签页重新注入，避免必须手动刷新 X 页面才能生效。
+function injectXEnhanceIntoOpenTabs() {
+  if (ext_manifest_version !== 3 || !ext_api.scripting || !ext_api.tabs) return;
+  ext_api.tabs.query({ url: ['https://x.com/*', 'https://twitter.com/*'] }, function (tabs) {
+    for (const tab of tabs || []) {
+      if (!tab || tab.id === null || tab.id === undefined) continue;
+      try {
+        const result = ext_api.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ['x_enhance.js']
+        });
+        if (result && typeof result.catch === 'function') result.catch(function () {});
+      } catch (err) { /* ignore不可注入的页面 */ }
+    }
+  });
+}
+
 // Set and show default options on install
 ext_api.runtime.onInstalled.addListener(function (details) {
   if (details.reason == "install") {
     setDefaultOptions();
   }
+  injectXEnhanceIntoOpenTabs();
 });
+
+if (ext_api.runtime.onStartup) {
+  ext_api.runtime.onStartup.addListener(injectXEnhanceIntoOpenTabs);
+}
 
 if (ext_manifest_version === 2) {
 

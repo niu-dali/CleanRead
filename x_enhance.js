@@ -11,7 +11,10 @@
   'use strict';
 
   if (window.top !== window.self) return;
-  if (window.__xEnhanceInitialized) return;
+  const SCRIPT_VERSION = '4.5.1.1';
+  // 扩展重新加载后，旧页面里可能还残留旧版内容脚本；按版本号允许新脚本重新接管
+  if (window.__xEnhanceInitializedVersion === SCRIPT_VERSION) return;
+  window.__xEnhanceInitializedVersion = SCRIPT_VERSION;
   window.__xEnhanceInitialized = true;
 
   const CONFIG = {
@@ -811,7 +814,17 @@
       if (host.dataset.theme !== theme) host.dataset.theme = theme;
     }
 
+    // X 页面完成水合/重渲染时可能整块替换 body，悬浮按钮需要自动补回；
+    // 若旧版内容脚本残留了同名宿主，先移除，避免出现重复按钮。
+    function ensureMounted() {
+      const existing = document.getElementById('x-enhance-scroll-top');
+      if (existing && existing !== host) existing.remove();
+      const parent = document.body || document.documentElement;
+      if (parent && host.parentElement !== parent) parent.appendChild(host);
+    }
+
     function updateVisibility() {
+      ensureMounted();
       const shouldShow = getScrollTop() > CONFIG.scrollTop.showThreshold;
       if (shouldShow !== topVisible) {
         topVisible = shouldShow;
@@ -873,7 +886,7 @@
     setInterval(updateVisibility, 800);
 
     function mount() {
-      if (!host.isConnected) (document.body || document.documentElement).appendChild(host);
+      ensureMounted();
       updateVisibility();
     }
 
@@ -896,11 +909,13 @@
     const extApi = (typeof chrome !== 'undefined' && chrome && chrome.storage) ? chrome
       : ((typeof browser !== 'undefined' && browser && browser.storage) ? browser : null);
 
+    const OVERRIDE_STYLE_ID = 'x-enhance-font-scale-v2';
     let override = null; // { px, baseScale }：覆盖 X CSS 变量时生效
     let observedNativeScale = 'normal';
     let lastPersistedKey = '';
     let initialized = false;
     let overrideStyleEl = null;
+    let styleActive = false; // 初始化/应用状态后，始终由扩展保持 --x-font-scale（含原生五档）
     const readyCallbacks = [];
 
     function isNativeScale(value) {
@@ -992,46 +1007,72 @@
       return String(Math.round((override.px / BASE_PX) * 100000) / 100000);
     }
 
-    function applyOverrideStyle() {
-      if (!override) return;
-      const scale = overrideScaleValue();
+    function nativeScaleValue(scale) {
+      const px = NATIVE_PX[scale] || BASE_PX;
+      return String(Math.round((px / BASE_PX) * 100000) / 100000);
+    }
+
+    function currentScaleValue() {
+      return override ? overrideScaleValue() : nativeScaleValue(observedNativeScale);
+    }
+
+    function applyScaleStyle(scale) {
+      if (!scale) return;
+      styleActive = true;
       const root = document.documentElement;
-      // 同时写内联变量 + !important 样式声明：即使 X 改写了根元素上的 --x-font-scale，扩展覆盖也不会失效
-      root.style.setProperty('--x-font-scale', scale);
+      // 同时写内联变量 + 独立样式表：高特异性 + !important，
+      // 即使旧版本内容脚本残留、或 X 自身重写根元素上的 --x-font-scale，效果也不会被顶掉。
+      try { root.style.setProperty('--x-font-scale', scale); } catch (err) { /* ignore */ }
       try {
         if (!overrideStyleEl) {
-          const existing = document.getElementById('x-enhance-font-scale');
+          const existing = document.getElementById(OVERRIDE_STYLE_ID);
           if (existing) overrideStyleEl = existing;
         }
         if (!overrideStyleEl) {
           overrideStyleEl = document.createElement('style');
-          overrideStyleEl.id = 'x-enhance-font-scale';
+          overrideStyleEl.id = OVERRIDE_STYLE_ID;
         }
         if (!overrideStyleEl.isConnected) {
           (document.head || root).appendChild(overrideStyleEl);
         }
-        overrideStyleEl.textContent = ':root, html { --x-font-scale: ' + scale + ' !important; }';
+        overrideStyleEl.textContent = ':root:root:root, html:root:root { --x-font-scale: ' + scale + ' !important; }';
       } catch (err) { /* ignore */ }
     }
 
-    function ensureOverrideApplied() {
+    function applyOverrideStyle() {
       if (!override) return;
-      const expected = overrideScaleValue();
-      const inlineValue = document.documentElement.style.getPropertyValue('--x-font-scale');
-      if (inlineValue !== expected || !overrideStyleEl || !overrideStyleEl.isConnected) {
-        applyOverrideStyle();
+      applyScaleStyle(overrideScaleValue());
+    }
+
+    function applyNativeStyle(scale) {
+      applyScaleStyle(nativeScaleValue(scale));
+    }
+
+    function ensureOverrideApplied() {
+      if (!styleActive) return;
+      const expected = currentScaleValue();
+      let computed = '';
+      try {
+        computed = getComputedStyle(document.documentElement).getPropertyValue('--x-font-scale').trim();
+      } catch (err) { /* ignore */ }
+      const connected = !!(overrideStyleEl && overrideStyleEl.isConnected);
+      if (!connected || computed !== expected) {
+        applyScaleStyle(expected);
       }
     }
 
     function clearInlineOverride() {
       override = null;
-      document.documentElement.style.removeProperty('--x-font-scale');
+      styleActive = false;
+      try { document.documentElement.style.removeProperty('--x-font-scale'); } catch (err) { /* ignore */ }
       if (overrideStyleEl) {
         overrideStyleEl.remove();
         overrideStyleEl = null;
       }
       const stale = document.getElementById('x-enhance-font-scale');
       if (stale) stale.remove();
+      const current = document.getElementById(OVERRIDE_STYLE_ID);
+      if (current) current.remove();
     }
 
     // 写 X 自己的显示设置（原生五档时生效）
@@ -1103,6 +1144,7 @@
         else document.documentElement.setAttribute('data-font-scale', targetScale);
       }
       observedNativeScale = targetScale;
+      applyNativeStyle(targetScale);
       lastPersistedKey = stateKey(next);
     }
 
@@ -1111,6 +1153,7 @@
       observedNativeScale = nextScale;
       // 用户在 X 自己的设置里改了字号：扩展让出控制权，以 X 原生设置为准
       clearInlineOverride();
+      applyNativeStyle(nextScale);
       reportState(true);
     }
 
@@ -1135,6 +1178,8 @@
         finishInit();
         return;
       }
+      // 先用当前原生档位接管 --x-font-scale，避免旧版内容脚本残留的覆盖样式继续生效
+      applyNativeStyle(pageNative);
       try {
         extApi.storage.local.get({ [FONT_STORAGE_KEY]: null }, (items) => {
           const saved = items && items[FONT_STORAGE_KEY];
@@ -1146,6 +1191,7 @@
             } else {
               // 离线期间 X 自己的字号被改过：以 X 当前设置为准并清掉扩展覆盖
               clearInlineOverride();
+              applyNativeStyle(pageNative);
               finishInit();
               reportState(true);
               return;
@@ -1158,6 +1204,7 @@
               if (saved.nativeScale === 'normal') document.documentElement.removeAttribute('data-font-scale');
               else document.documentElement.setAttribute('data-font-scale', saved.nativeScale);
             }
+            applyNativeStyle(saved.nativeScale);
             lastPersistedKey = stateKey(saved);
           } else {
             finishInit();

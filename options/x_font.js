@@ -126,31 +126,87 @@
     return /^https:\/\/(?:[\w-]+\.)?(?:x|twitter)\.com(?:\/|$)/i.test(url || '');
   }
 
-  // 打开弹窗时向当前 X 页面读取实时字号，避免缓存滞后或 X 自身刚改过设置
+  function showDisconnected(tab) {
+    if (tab && tab.url && isXUrl(tab.url) && (!tab.status || tab.status === 'complete')) {
+      showStatus('未连接当前 X 页面：请重新加载扩展并刷新 X 页面', 8000, true);
+    }
+  }
+
+  // 打开弹窗时向当前 X 页面读取实时字号；如果页面里还没有可用的内容脚本
+  // （例如刚重新加载扩展、旧 X 标签页还没刷新），主动通过 scripting 注入一次再重试。
   function syncFromActiveTab() {
     if (!ext_api || !ext_api.tabs || !ext_api.tabs.query || !ext_api.tabs.sendMessage) return;
-    ext_api.tabs.query({ active: true, currentWindow: true }, function (tabs) {
-      var tab = tabs && tabs[0];
-      if (!tab || tab.id === null || tab.id === undefined) return;
-      if (tab.url && !isXUrl(tab.url)) {
-        activeXTabId = null;
-        return;
-      }
+    ext_api.tabs.query({}, function (tabs) {
+      var list = (tabs || []).filter(function (tab) {
+        return tab && tab.id !== null && tab.id !== undefined && isXUrl(tab.url);
+      });
+      if (!list.length) return;
+      var preferred = list.find(function (tab) { return tab.active; }) || list[0];
+      requestXTabState(preferred, true);
+    });
+  }
+
+  function requestXTabState(tab, allowInject) {
+    try {
       ext_api.tabs.sendMessage(tab.id, { request: 'xFontGetState' }, function (resp) {
-        if (ext_api.runtime && ext_api.runtime.lastError) {
-          if (tab.url && isXUrl(tab.url) && (!tab.status || tab.status === 'complete')) {
-            showStatus('未连接当前 X 页面：请重新加载扩展并刷新 X 页面', 8000, true);
-          }
+        if (ext_api.runtime && ext_api.runtime.lastError) { resp = null; }
+        if (resp && resp.ok && resp.state) {
+          activeXTabId = tab.id;
+          var live = normalizeState(resp.state);
+          if (!live || dragging || pendingPx !== null) return;
+          state = live;
+          render(state, true);
           return;
         }
-        if (!resp || !resp.ok || !resp.state) return;
-        activeXTabId = tab.id;
-        var live = normalizeState(resp.state);
-        if (!live || dragging || pendingPx !== null) return;
-        state = live;
-        render(state, true);
+        if (allowInject) {
+          injectXEnhance(tab, function (ok) {
+            if (!ok) {
+              showDisconnected(tab);
+              return;
+            }
+            setTimeout(function () { requestXTabState(tab, false); }, 80);
+          });
+        } else {
+          showDisconnected(tab);
+        }
       });
-    });
+    } catch (err) {
+      if (allowInject) {
+        injectXEnhance(tab, function (ok) {
+          if (!ok) { showDisconnected(tab); return; }
+          setTimeout(function () { requestXTabState(tab, false); }, 80);
+        });
+      } else {
+        showDisconnected(tab);
+      }
+    }
+  }
+
+  function injectXEnhance(tab, callback) {
+    if (!ext_api.scripting || !ext_api.scripting.executeScript) {
+      callback(false);
+      return;
+    }
+    var called = false;
+    function finish(ok) {
+      if (called) return;
+      called = true;
+      callback(ok);
+    }
+    try {
+      var result = ext_api.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['x_enhance.js']
+      }, function () {
+        if (ext_api.runtime && ext_api.runtime.lastError) { /* consume */ }
+        finish(true);
+      });
+      if (result && typeof result.then === 'function') {
+        result.then(function () { finish(true); }, function () { finish(false); });
+      }
+    } catch (err) {
+      finish(false);
+    }
   }
 
   function commitState(st) {

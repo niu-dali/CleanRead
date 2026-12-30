@@ -50,6 +50,8 @@
     "*://*/*"
   ],
   "host_permissions": [
+    "https://x.com/*",
+    "https://twitter.com/*",
     "*://*.11freunde.de/*",
     "*://*.360dx.com/*",
     "*://*.60millions-mag.com/*",
@@ -990,5 +992,5 @@
     "*://*.mediafin.be/*",
     "*://codebeautify.org/*"
   ],
-  "version": "4.5.1.0"
+  "version": "4.5.1.1"
 }
