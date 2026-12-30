@@ -1,5 +1,5 @@
 // X/Twitter 增强模块（独立 content script，仅作用于 x.com / twitter.com 桌面页）
-// 1. 首页时间线出现“显示 N 条新帖子”提示条时自动展开，展开后保持当前阅读位置；
+// 1. 首页时间线出现新帖提示条（“显示 N 条新帖子”“已发布 / Published / See new posts”等）时自动展开，展开后保持当前阅读位置；
 // 2. 不自动刷新页面（不 reload、不重新加载时间线），只做滚动位置补偿；
 // 3. 右下角新增“回到顶部”悬浮按钮，与 X 现有悬浮图标（Grok / 消息）同风格并自动对齐。
 (function () {
@@ -14,8 +14,10 @@
     expand: {
       scanInterval: 220,      // 合并 DOM 变更后的最小扫描间隔（毫秒）
       clickCooldown: 4000,    // 同一提示条、同一文案的重复点击冷却
-      changeTimeout: 2000,    // 点击后等待时间线出现变化的超时
+      changeTimeout: 3500,    // 点击后等待时间线出现变化的超时
       failedRetry: 10000,     // 点击无变化后，同一提示条延迟重试的间隔
+      maxPillSteps: 3,        // 一次展开最多连续处理几个提示条（如“已发布”→“显示 N 条新帖子”两段式）
+      compensateMonitorMs: 1800, // 展开后持续校正阅读位置的时长，抵消 X 自身平滑滚动动画的后续影响
       quietPeriod: 140,       // 时间线 DOM 连续静默多久视为稳定
       quietMax: 950,          // 等待稳定的最长时间
       topThreshold: 8         // 距顶部不超过该像素时视为“在顶部”
@@ -111,31 +113,54 @@
   // 匹配各语言下“显示 N 条新帖子 / Show N posts / 12件のポストを表示”等文案
   const POSTS_NOUN_RE = /(?:\bposts?\b|\btweets?\b|帖子|貼文|推文|пост|ポスト|ツイート)/i;
   const SHOW_HINT_RE = /(?:\bshow\b|\bdisplay\b|显示|顯示|查看|表示|показать|afficher|mostrar|zeigen|visualizza|toon|pokaż|visa|näytä|показати)/i;
-  const SIMPLE_NEW_POSTS_RE = /^(?:show\s+new\s+posts?|(?:显示|顯示)\s*(?:新帖子|新貼文))$/i;
+  // 不带数字的文案：如 “已发布”“Published”“See new posts”“查看新帖子”
+  const SIMPLE_NEW_POSTS_RE = /^(?:show\s+new\s+posts?|see\s+new\s+posts?|view\s+new\s+posts?|new\s+posts?|(?:显示|顯示)\s*(?:新帖子|新貼文)|查看新(?:帖子|貼文|推文)|(?:显示|顯示)\s*新(?:帖子|貼文|推文))$/i;
+  // 发布类提示：“已发布”“3 条帖子已发布”“Published”“Posted”等
+  const PUBLISHED_NEW_POSTS_RE = /^(?:\d+\s*(?:条|條|則|则|个|個)?\s*(?:帖子|貼文|推文)?\s*)?(?:已发布|已發布|已貼文|已推文|published|posted|publicado|publicada|publié|publiée|veröffentlicht|публикация)(?:\s*(?:帖子|貼文|推文))?$/i;
 
   function isNewPostsText(text) {
     if (!text || text.length > 48) return false;
-    if (SIMPLE_NEW_POSTS_RE.test(text)) return true;
-    return /\d/.test(text) && POSTS_NOUN_RE.test(text) && SHOW_HINT_RE.test(text);
+    if (SIMPLE_NEW_POSTS_RE.test(text) || PUBLISHED_NEW_POSTS_RE.test(text)) return true;
+    return /\d/.test(text) && POSTS_NOUN_RE.test(text) &&
+      (SHOW_HINT_RE.test(text) || /(?:已发布|已發布|已貼文|published|posted)/i.test(text));
   }
 
-  function findNewPostsButton() {
-    const col = document.querySelector('[data-testid="primaryColumn"]');
-    if (!col) return null;
+  function isPillPositionVisible(el) {
+    if (!el || !el.isConnected) return false;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 16 || rect.height < 12) return false;
+    if (rect.bottom <= 0 || rect.top >= window.innerHeight) return false;
     const maxTop = Math.min(260, window.innerHeight * 0.45);
+    if (rect.top > maxTop) return false;
+    return isElementVisible(el);
+  }
+
+  // 返回当前可用的新帖提示条按钮（X 现网结构：按钮内 [data-testid="pillLabel"]，
+  // 文案随版本/语言变化，如“已发布”“See new posts”“显示 N 条新帖子”）
+  function listNewPostsButtons() {
+    const col = document.querySelector('[data-testid="primaryColumn"]');
+    if (!col) return [];
+    const found = [];
+    const push = (el) => {
+      if (!el || found.includes(el)) return;
+      if (el.closest('article, [data-testid="tweet"]')) return;
+      if (!isPillPositionVisible(el)) return;
+      found.push(el);
+    };
+    for (const label of col.querySelectorAll('[data-testid="pillLabel"]')) {
+      push(label.closest('button, [role="button"], [data-testid="pillButton"]'));
+    }
     const nodes = col.querySelectorAll('[role="button"], [data-testid="pillButton"]');
     for (const el of nodes) {
       if (el.closest('article, [data-testid="tweet"]')) continue;
-      const text = normalizeText(el);
-      if (!isNewPostsText(text)) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.width < 16 || rect.height < 12) continue;
-      if (rect.bottom <= 0 || rect.top >= window.innerHeight) continue;
-      if (rect.top > maxTop) continue;
-      if (!isElementVisible(el)) continue;
-      return el;
+      if (!isNewPostsText(normalizeText(el))) continue;
+      push(el);
     }
-    return null;
+    return found;
+  }
+
+  function findNewPostsButton() {
+    return listNewPostsButtons()[0] || null;
   }
 
   // 有弹窗（如查看图片/视频）时不自动展开，避免在遮罩后面改动时间线
@@ -207,45 +232,52 @@
     if (!col) return '';
     const cells = col.querySelectorAll('[data-testid="cellInnerDiv"]');
     const first = cells.length ? normalizeText(cells[0]).slice(0, 80) : '';
-    const doc = document.scrollingElement || document.documentElement;
-    return [cells.length, first, doc ? doc.scrollHeight : 0].join('|');
+    return [cells.length, first, getScrollHeight()].join('|');
   }
 
-  // 必须在点击前开始监听，否则会漏掉同步插入的新帖子
-  function watchTimelineChange(col, beforeSig, timeout) {
+  // 必须在点击前开始监听，否则会漏掉同步插入的新帖子。
+  // 结果为 'timeline'（时间线内容变化）、'pill'（提示条换成另一条，如“已发布”→“显示 N 条新帖子”）或 'timeout'
+  function watchExpandProgress(col, beforeSig, clickedPill, clickedText, timeout) {
     let finished = false;
     let observer = null;
     let timer = null;
     let settle = null;
     const promise = new Promise((resolve) => { settle = resolve; });
-    const finish = (changed) => {
+    const finish = (result) => {
       if (finished) return;
       finished = true;
       if (observer) observer.disconnect();
       if (timer) clearTimeout(timer);
-      settle(changed);
+      settle(result);
     };
     if (!col) {
-      finish(false);
+      finish('timeout');
       return { promise };
     }
     const isCellRelated = (node) => {
       if (!node || node.nodeType !== 1) return false;
       return node.matches('[data-testid="cellInnerDiv"]') || !!node.querySelector('[data-testid="cellInnerDiv"]');
     };
+    const pillAdvanced = () => listNewPostsButtons().some(
+      (el) => el !== clickedPill || normalizeText(el) !== clickedText
+    );
     observer = new MutationObserver((mutations) => {
       for (const mutation of mutations) {
         for (const node of mutation.addedNodes) {
-          if (isCellRelated(node)) return finish(true);
+          if (isCellRelated(node)) return finish('timeline');
         }
         for (const node of mutation.removedNodes) {
-          if (isCellRelated(node)) return finish(true);
+          if (isCellRelated(node)) return finish('timeline');
         }
       }
-      if (timelineSignature(col) !== beforeSig) finish(true);
+      if (pillAdvanced()) return finish('pill');
+      if (timelineSignature(col) !== beforeSig) finish('timeline');
     });
     observer.observe(col, { childList: true, subtree: true, characterData: true });
-    timer = setTimeout(() => finish(timelineSignature(col) !== beforeSig), timeout);
+    timer = setTimeout(() => {
+      if (pillAdvanced()) return finish('pill');
+      finish(timelineSignature(col) !== beforeSig ? 'timeline' : 'timeout');
+    }, timeout);
     return { promise };
   }
 
@@ -291,7 +323,7 @@
       interacted = true;
     };
     const options = { capture: true, passive: true };
-    const events = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
+    const events = ['wheel', 'touchmove', 'keydown', 'mousedown', 'pointerdown'];
     events.forEach((name) => window.addEventListener(name, onEvent, options));
     return {
       get interacted() { return interacted; },
@@ -301,37 +333,61 @@
     };
   }
 
-  // 展开后恢复阅读位置：顶部时留在顶部看新帖；阅读中则让锚点帖子停在原来位置
-  function compensateAfterExpand(before, anchor, interaction) {
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  // 展开后恢复阅读位置：顶部时留在顶部看新帖；阅读中则让锚点帖子停在原来位置。
+  // 多次校正，兼容 X 点击提示条后平滑滚到顶部 / 延迟插入新帖的情况。
+  async function compensateAfterExpand(before, anchor, interaction) {
     if (interaction.interacted) return;
     const col = document.querySelector('[data-testid="primaryColumn"]');
     if (!col) return;
 
-    if (anchor.mode === 'anchor') {
-      const restoreOnce = () => {
-        const cell = findAnchorCell(anchor, col);
-        if (cell) {
-          const delta = cell.getBoundingClientRect().top - anchor.rectTop;
-          if (Math.abs(delta) > 0.5) setScrollTop(getScrollTop() + delta);
-          return;
+    let restoring = false;
+    const restoreOnce = () => {
+      if (restoring || interaction.interacted) return;
+      restoring = true;
+      try {
+        if (anchor.mode === 'anchor') {
+          const cell = findAnchorCell(anchor, col);
+          if (cell) {
+            const delta = cell.getBoundingClientRect().top - anchor.rectTop;
+            if (Math.abs(delta) > 0.5) setScrollTop(getScrollTop() + delta);
+            return;
+          }
+          // 锚点帖子已被虚拟列表回收（例如点击提示条先跳到顶部，滚动位置补偿后帖子未挂载）：
+          // 按总高度增量恢复；没有新增高度时恢复到展开前的滚动位置
+          const heightDelta = getScrollHeight() - before.scrollHeight;
+          const target = before.scrollTop + Math.max(0, heightDelta);
+          if (Math.abs(getScrollTop() - target) > 0.5) setScrollTop(target);
+        } else if (anchor.mode === 'top') {
+          if (getScrollTop() > 1) setScrollTop(0);
         }
-        // 锚点帖子已被虚拟列表回收（例如新增内容过多）：按总高度增量恢复滚动位置
-        const heightDelta = getScrollHeight() - before.scrollHeight;
-        if (heightDelta > 1) setScrollTop(before.scrollTop + heightDelta);
-      };
+      } finally {
+        restoring = false;
+      }
+    };
+
+    // X 自己可能用平滑滚动把页面带去顶部，动画可能在第一次校正之后才继续推进；
+    // 展开后的监视窗口内一旦发现位置被带走（且用户没有主动操作），立即再校正回来
+    const onScroll = () => restoreOnce();
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    try {
       restoreOnce();
-      setTimeout(() => {
+      for (const wait of [60, 140, 260]) {
+        await sleep(wait);
         if (interaction.interacted) return;
-        const cell = findAnchorCell(anchor, col);
-        if (!cell) return;
-        const delta = cell.getBoundingClientRect().top - anchor.rectTop;
-        if (Math.abs(delta) > 1.5) setScrollTop(getScrollTop() + delta);
-      }, 60);
-    } else if (anchor.mode === 'top') {
-      if (getScrollTop() > 1) setScrollTop(0);
-      setTimeout(() => {
-        if (!interaction.interacted && getScrollTop() > 1) setScrollTop(0);
-      }, 60);
+        restoreOnce();
+      }
+      const deadline = performance.now() + CONFIG.expand.compensateMonitorMs;
+      while (performance.now() < deadline && !interaction.interacted) {
+        await sleep(120);
+        if (interaction.interacted) break;
+        restoreOnce();
+      }
+    } finally {
+      window.removeEventListener('scroll', onScroll, { capture: true });
     }
   }
 
@@ -370,32 +426,60 @@
 
   async function expandNewPosts(pill, text) {
     expanding = true;
-    lastClick = { el: pill, text, at: Date.now() };
     const col = document.querySelector('[data-testid="primaryColumn"]');
     const before = {
-      sig: timelineSignature(col),
       scrollTop: getScrollTop(),
       scrollHeight: getScrollHeight()
     };
     const anchor = captureAnchor();
     const interaction = watchUserIntent();
 
-    const changeWatcher = watchTimelineChange(col, before.sig, CONFIG.expand.changeTimeout);
-    try {
-      pill.click();
-    } catch (err) { /* ignore */ }
+    let changed = false;
+    let currentPill = pill;
+    let currentText = text;
 
-    const changed = await changeWatcher.promise;
+    // 支持两段式提示条：先点“已发布 / See new posts”滚到顶部，X 随后给出“显示 N 条新帖子”，再继续点开
+    for (let step = 0; step < CONFIG.expand.maxPillSteps; step++) {
+      if (interaction.interacted) break;
+      lastClick = { el: currentPill, text: currentText, at: Date.now() };
+      const sig = timelineSignature(col);
+      const watcher = watchExpandProgress(col, sig, currentPill, currentText, CONFIG.expand.changeTimeout);
+      try {
+        currentPill.click();
+      } catch (err) { /* ignore */ }
+
+      const progress = await watcher.promise;
+      if (progress === 'timeline') {
+        changed = true;
+        break;
+      }
+      if (progress === 'pill') {
+        const next = listNewPostsButtons().find(
+          (el) => el !== currentPill || normalizeText(el) !== currentText
+        );
+        if (!next) {
+          changed = timelineSignature(col) !== sig;
+          break;
+        }
+        currentPill = next;
+        currentText = normalizeText(next);
+        continue;
+      }
+      changed = timelineSignature(col) !== sig;
+      break;
+    }
+
+    if (changed) {
+      await waitForQuiet(col, CONFIG.expand.quietPeriod, CONFIG.expand.quietMax);
+    }
+    await compensateAfterExpand(before, anchor, interaction);
+    interaction.stop();
     if (!changed) {
       // 点击没有带来任何时间线变化：标记该提示条，避免死循环重复点击
-      failedPill = { el: pill, text, at: Date.now() };
-      interaction.stop();
-      expanding = false;
-      return;
+      failedPill = { el: currentPill, text: currentText, at: Date.now() };
+    } else {
+      failedPill = { el: null, text: '', at: 0 };
     }
-    await waitForQuiet(col, CONFIG.expand.quietPeriod, CONFIG.expand.quietMax);
-    compensateAfterExpand(before, anchor, interaction);
-    interaction.stop();
     expanding = false;
     scheduleScan();
   }
