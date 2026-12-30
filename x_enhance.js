@@ -22,10 +22,10 @@
     },
     scrollTop: {
       showThreshold: 280,     // 向下滚动超过该距离后显示按钮
-      gapAboveIcons: 10,      // 与 X 现有悬浮图标之间的间距
-      fallbackSize: 44,
+      gapAboveIcons: 12,      // 与 X 现有悬浮图标之间的默认间距
+      fallbackSize: 55,
       fallbackRight: 20,
-      fallbackBottom: 140,
+      fallbackBottom: 146,
       layoutRefreshMs: 700
     }
   };
@@ -63,10 +63,8 @@
 
   // ------------------------------------------------------------ 滚动容器工具
 
-  // X 桌面端默认由 window/document 滚动；若时间线改为内部容器滚动也能兼容
+  // 优先识别页面内实际滚动的时间线容器，其次才是 window/document 滚动
   function getScroller() {
-    const doc = document.scrollingElement || document.documentElement;
-    if (doc && doc.scrollHeight > window.innerHeight + 4) return null;
     const col = document.querySelector('[data-testid="primaryColumn"]');
     let el = col;
     while (el && el !== document.body && el !== document.documentElement) {
@@ -521,58 +519,118 @@
       return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
     }
 
-    // X 右下角现有悬浮按钮（Grok / 消息）的几何位置；优先 #layers 与已知 testid，找不到时兜底全页扫描
-    function findXFloatRects() {
+    // 只接受位于页面右下区域的可见悬浮按钮
+    function visibleButtonRect(el) {
+      if (!el || el === host) return null;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const rects = [];
-      const collect = (nodes) => {
-        for (const el of nodes) {
-          if (el === host) continue;
-          const rect = el.getBoundingClientRect();
-          if (rect.width < 28 || rect.width > 68 || rect.height < 28 || rect.height > 68) continue;
-          if (rect.right < vw - 96 || rect.bottom < vh - 190) continue;
-          if (rect.top < 0 || rect.bottom > vh + 1) continue;
-          const style = getComputedStyle(el);
-          if (style.display === 'none' || style.visibility === 'hidden') continue;
-          rects.push(rect);
-        }
-      };
-      try {
-        collect(document.querySelectorAll('#layers button, #layers a, #layers [role="button"], [data-testid="GrokDrawer"], [data-testid="ChatDrawer"], [data-testid="DMdrawer"], [data-testid="grokDrawer"]'));
-      } catch (err) { /* ignore */ }
-      if (!rects.length) {
-        try {
-          collect(document.querySelectorAll('button, a, [role="button"]'));
-        } catch (err) { /* ignore */ }
-      }
-      return rects;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 16 || rect.height < 16) return null;
+      if (rect.width > 96 || rect.height > 96) return null;
+      if (rect.right <= vw * 0.5 || rect.bottom <= vh * 0.4) return null;
+      if (rect.top < 0 || rect.bottom > vh + 2) return null;
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0' || style.pointerEvents === 'none') return null;
+      return { el, rect };
     }
 
-    function applyLayout(size, right, bottom) {
-      const key = size + '|' + right + '|' + bottom;
+    function dedupeButtons(items) {
+      const unique = [];
+      for (const item of items) {
+        const r = item.rect;
+        const dup = unique.some((o) => Math.abs(o.rect.left - r.left) < 2 && Math.abs(o.rect.top - r.top) < 2 &&
+          Math.abs(o.rect.width - r.width) < 2 && Math.abs(o.rect.height - r.height) < 2);
+        if (!dup) unique.push(item);
+      }
+      return unique;
+    }
+
+    // X 右下角现有悬浮按钮（Grok / 聊天）的位置：
+    // 优先用现网按钮的 data-testid，其次兼容旧 testid，最后按几何位置兜底扫描
+    function findXFloatButtons() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      let items = [];
+
+      const primary = document.querySelectorAll(
+        'button[data-testid="GrokDrawerHeader"], button[data-testid="chat-drawer-main"], button[aria-label="Expand Grok"]'
+      );
+      for (const el of primary) {
+        const item = visibleButtonRect(el);
+        if (item) items.push(item);
+      }
+
+      if (!items.length) {
+        const secondary = document.querySelectorAll(
+          '[data-testid="ChatDrawer"], [data-testid="DMdrawer"], [data-testid="chat-drawer-root"], [data-testid="GrokDrawer"]'
+        );
+        for (const el of secondary) {
+          const item = visibleButtonRect(el);
+          if (item) items.push(item);
+        }
+      }
+
+      if (!items.length) {
+        const candidates = [];
+        for (const el of document.querySelectorAll('button, a, [role="button"]')) {
+          const item = visibleButtonRect(el);
+          if (!item) continue;
+          const r = item.rect;
+          if (r.width < 28 || r.width > 72 || r.height < 28 || r.height > 72) continue;
+          if (r.right < vw - 140 || r.bottom < vh - 240) continue;
+          candidates.push(item);
+        }
+        if (candidates.length) {
+          // 取最靠近右下角的按钮，并保留与它右边缘/宽度一致的那一列按钮
+          candidates.sort((a, b) => (vw - a.rect.right) - (vw - b.rect.right) || (vh - a.rect.bottom) - (vh - b.rect.bottom));
+          const base = candidates[0].rect;
+          items = candidates.filter(({ rect }) => Math.abs(rect.right - base.right) <= 8 && Math.abs(rect.width - base.width) <= 8);
+        }
+      }
+
+      items = dedupeButtons(items);
+      items.sort((a, b) => a.rect.top - b.rect.top);
+      return items;
+    }
+
+    function applyLayout(size, right, bottom, radius) {
+      const key = size + '|' + right + '|' + bottom + '|' + radius;
       if (key === lastLayoutKey) return;
       lastLayoutKey = key;
       host.style.setProperty('width', size + 'px', 'important');
       host.style.setProperty('height', size + 'px', 'important');
       host.style.setProperty('right', right + 'px', 'important');
       host.style.setProperty('bottom', bottom + 'px', 'important');
-      button.style.borderRadius = Math.max(8, Math.round(size * 0.28)) + 'px';
+      button.style.borderRadius = radius + 'px';
     }
 
     function updatePositionAndTheme() {
-      const rects = findXFloatRects();
+      const items = findXFloatButtons();
       let size = CONFIG.scrollTop.fallbackSize;
       let right = CONFIG.scrollTop.fallbackRight;
       let bottom = CONFIG.scrollTop.fallbackBottom;
-      if (rects.length) {
-        rects.sort((a, b) => a.top - b.top);
-        const topRect = rects[0];
-        size = Math.round(Math.max(28, Math.min(64, topRect.width)));
-        right = Math.max(8, Math.round(window.innerWidth - topRect.right));
-        bottom = Math.max(8, Math.round(window.innerHeight - topRect.top + CONFIG.scrollTop.gapAboveIcons));
+      let radius = Math.round(size * 0.29);
+      if (items.length) {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const topItem = items[0];
+        size = Math.round(Math.max(24, Math.min(80, topItem.rect.width)) * 100) / 100;
+        const rightmost = Math.max(...items.map(({ rect }) => rect.right));
+        right = Math.max(8, Math.round((vw - rightmost) * 100) / 100);
+        let gap = CONFIG.scrollTop.gapAboveIcons;
+        if (items.length > 1) {
+          const gaps = [];
+          for (let i = 1; i < items.length; i++) {
+            const g = items[i].rect.top - items[i - 1].rect.bottom;
+            if (g >= 0 && g <= 32) gaps.push(g);
+          }
+          if (gaps.length) gap = Math.min(...gaps);
+        }
+        bottom = Math.max(8, Math.round((vh - topItem.rect.top + gap) * 100) / 100);
+        const refRadius = parseFloat(getComputedStyle(topItem.el).borderRadius);
+        radius = Number.isFinite(refRadius) && refRadius > 0 ? refRadius : Math.round(size * 0.29);
       }
-      applyLayout(size, right, bottom);
+      applyLayout(size, right, bottom, radius);
       const theme = detectDarkTheme() ? 'dark' : 'light';
       if (host.dataset.theme !== theme) host.dataset.theme = theme;
     }
