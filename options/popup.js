@@ -2,9 +2,6 @@ var ext_api = chrome || browser;
 var manifestData = ext_api.runtime.getManifest();
 var ext_chromium = !!manifestData.key;
 var ext_manifest_version = manifestData.manifest_version;
-var navigator_ua = navigator.userAgent;
-var navigator_ua_mobile = navigator_ua.toLowerCase().includes('mobile');
-var custom_switch = ((manifestData.optional_permissions && manifestData.optional_permissions.length) || (manifestData.optional_host_permissions && manifestData.optional_host_permissions.length));
 
 // htmlviewer: clean layout
 // chrome://、edge://、extensions:// 等受限页面不允许注入脚本，
@@ -62,7 +59,6 @@ function popup_show_toggle(domain, enabled) {
       ext_api.runtime.sendMessage({
         request: 'site_switch'
       });
-      //open(location).close();
     });
   }
 };
@@ -75,69 +71,3 @@ ext_api.runtime.onMessage.addListener(function (message, sender) {
     popup_show_toggle(message.data.domain, message.data.enabled)
   }
 });
-
-var cookie_domain;
-ext_api.tabs.query({
-  active: true,
-  currentWindow: true
-}, function (tabs) {
-  if (tabs && tabs[0] && /^http/.test(tabs[0].url)) {
-    let hostname = new URL(tabs[0].url).hostname;
-    cookie_domain = getCookiePermDomain(hostname);
-  }
-});
-
-document.getElementById("clear_cookies").addEventListener('click', function () {
-if (custom_switch)
-  ext_api.permissions.request({
-    origins: ["*://*." + cookie_domain + "/*"]
-  }, function (granted) {
-    if (granted) {
-      ext_api.runtime.sendMessage({
-        request: 'clear_cookies'
-      });
-    }
-  });
-else
-  ext_api.permissions.contains({
-    origins: ["*://*." + cookie_domain + "/*"]
-  }, function (result) {
-    if (result) {
-      ext_api.runtime.sendMessage({
-        request: 'clear_cookies'
-      });
-    }
-  });
-});
-
-function closeButton() {
-  window.close();
-}
-
-function getCookiePermDomain(hostname) {
-  let domain = hostname.replace(/^(www|amp(html)?|m|wap)(\d)?\./, '');
-  let domain_split = domain.split('.');
-  let num = 2;
-  if (domain_split.length > 2 && domain.match(/(\w){2,4}\.(\w){2}$/))
-    num = 3;
-  domain = domain_split.slice(-num).join('.');
-  return domain;
-}
-
-function new_tab(url) {
-  if (url) {
-    window.close();
-    ext_api.tabs.create({url: url});
-    return false;
-  }
-}
-
-window.setTimeout(function () {
-  if (!ext_chromium && navigator_ua_mobile) {
-    let ext_links = document.querySelectorAll('a[href^="https"]');
-    for (let elem of ext_links)
-      elem.onclick = x => new_tab(elem.href);
-  }
-}, 500);
-
-document.getElementById("button-close").addEventListener('click', closeButton);

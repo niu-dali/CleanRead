@@ -111,9 +111,10 @@
     slider.setAttribute('aria-valuetext', pxText);
   }
 
-  function showStatus(text, duration) {
+  function showStatus(text, duration, warning) {
     if (!statusEl) return;
     statusEl.textContent = text;
+    statusEl.classList.toggle('is-warning', !!warning);
     statusEl.classList.add('is-visible');
     if (statusTimer) clearTimeout(statusTimer);
     statusTimer = setTimeout(function () {
@@ -138,7 +139,7 @@
       ext_api.tabs.sendMessage(tab.id, { request: 'xFontGetState' }, function (resp) {
         if (ext_api.runtime && ext_api.runtime.lastError) {
           if (tab.url && isXUrl(tab.url) && (!tab.status || tab.status === 'complete')) {
-            showStatus('未连接当前 X 页面：请在扩展管理页重新加载「净阅」，再刷新 X 页面', 8000);
+            showStatus('未连接当前 X 页面：请重新加载扩展并刷新 X 页面', 8000, true);
           }
           return;
         }

@@ -8,7 +8,7 @@
   "action": {
     "default_popup": "options/popup.html"
   },
-  "description": "净阅：绕过新闻网站付费墙，并增强 X/Twitter 阅读体验（刷新、回到顶部、字号调节）",
+  "description": "净阅（CleanRead）：绕过新闻网站付费墙，并增强 X/Twitter 阅读体验（刷新、回到顶部、字号调节）",
   "icons": {
     "16": "icon16.png",
     "32": "icon32.png",

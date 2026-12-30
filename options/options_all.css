@@ -340,6 +340,16 @@ small { font-size: 12px; }
 
 .bpc-intro a { font-weight: 500; }
 
+.bpc-intro small { display: inline; }
+
+.bpc-intro button {
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: 12px;
+  vertical-align: middle;
+  box-shadow: none;
+}
+
 /* 说明卡开头用于撑行的裸 <br> 交由内边距接管，避免首行留白 */
 .bpc-intro > br:first-child { display: none; }
 
@@ -617,6 +627,88 @@ select[size] option {
   border-radius: var(--bpc-radius-sm);
   background: var(--bpc-warn-soft);
   color: var(--bpc-warn);
+}
+
+/* 自定义站点新增表单：卡片式网格 + 标签置顶，避免原生输入框溢出/错位 */
+#add_site {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px 12px;
+  align-items: start;
+}
+
+#add_site label.custom-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--bpc-radius-sm);
+  background: var(--bpc-surface-2);
+  line-height: 1.4;
+  transition: border-color .14s ease, background-color .14s ease;
+}
+
+#add_site label.custom-field:hover {
+  background: var(--bpc-surface-2);
+  border-color: var(--bpc-border);
+}
+
+#add_site label.custom-field--check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+}
+
+#add_site label.custom-field--area {
+  grid-column: 1 / -1;
+}
+
+#add_site .custom-field-label {
+  min-width: 0;
+  color: var(--bpc-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#add_site label.custom-field--check .custom-field-label {
+  font-weight: 500;
+}
+
+#add_site label.custom-field--check input[type="checkbox"] {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+#add_site input[type="text"],
+#add_site select,
+#add_site textarea {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+#add_site input[type="text"],
+#add_site select {
+  height: 34px;
+}
+
+#add_site textarea {
+  min-height: 78px;
+  height: auto;
+}
+
+#add_site input[type="text"]::placeholder,
+#add_site textarea::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- 9. 响应式 ---------- */

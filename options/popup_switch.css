@@ -154,7 +154,16 @@ body.popup-body {
 }
 
 .popup-font #x-font-status {
+  flex: 1 1 100%;
+  min-width: 0;
   font-size: 11px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.popup-font #x-font-status.is-warning {
+  color: var(--bpc-warn);
 }
 
 /* ---------- 导航链接行 ---------- */
@@ -184,47 +193,6 @@ body.popup-body {
   background: var(--bpc-primary-soft);
   border-color: var(--bpc-primary);
   text-decoration: none;
-}
-
-/* ---------- 操作行 ---------- */
-.popup-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: stretch;
-  gap: 6px;
-  margin: 0 0 8px;
-}
-
-.popup-actions button {
-  width: 100%;
-  min-height: 34px;
-  padding: 6px 8px;
-  font-size: 12px;
-  line-height: 1.35;
-}
-
-#clear_cookies {
-  background: var(--bpc-primary-soft);
-  border-color: var(--bpc-primary-soft);
-  color: var(--bpc-primary);
-}
-
-#clear_cookies:hover {
-  background: var(--bpc-primary);
-  border-color: var(--bpc-primary);
-  color: #fff;
-}
-
-/* ---------- 底部说明 ---------- */
-.popup-note {
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--bpc-border);
-  border-radius: var(--bpc-radius-sm);
-  background: var(--bpc-surface);
-  color: var(--bpc-muted);
-  font-size: 11.5px;
-  line-height: 1.6;
 }
 
 /* ---------- 站点开关（toggle） ---------- */
