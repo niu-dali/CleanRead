@@ -1,7 +1,12 @@
 // X/Twitter 增强模块（独立 content script，仅作用于 x.com / twitter.com 桌面页）
 // 1. 首页时间线出现新帖提示条（“显示 N 条新帖子”“已发布 / Published / See new posts”等）时自动展开，展开后保持当前阅读位置；
 // 2. 不自动刷新页面（不 reload、不重新加载时间线），只做滚动位置补偿；
-// 3. 右下角新增“回到顶部”悬浮按钮，与 X 现有悬浮图标（Grok / 消息）同风格并自动对齐。
+// 3. 右下角新增“回到顶部”悬浮按钮，与 X 现有悬浮图标（Grok / 消息）同风格并自动对齐；
+//    点击后按固定时长（约 0.26 秒）平滑回顶，不会因为时间线很长而越滚越慢；
+// 4. 右下角新增常驻“刷新”悬浮按钮，排在“回到顶部”下方（紧贴 X 现有悬浮图标上方），
+//    始终可见，供“安装为应用”后没有浏览器刷新按钮的窗口使用；
+// 5. 与选项页联动调整 X 全站字号（12–32px）：读取 X 当前实际正文字号，落在 X 原生五档时写 X 自身
+//    xweb.display 设置，其余值覆盖 :root 的 --x-font-scale，并监听 X 自身设置变化做反向同步。
 (function () {
   'use strict';
 
@@ -23,12 +28,14 @@
       topThreshold: 8         // 距顶部不超过该像素时视为“在顶部”
     },
     scrollTop: {
-      showThreshold: 280,     // 向下滚动超过该距离后显示按钮
+      showThreshold: 280,     // 向下滚动超过该距离后显示回到顶部按钮
       gapAboveIcons: 12,      // 与 X 现有悬浮图标之间的默认间距
       fallbackSize: 55,
       fallbackRight: 20,
       fallbackBottom: 146,
-      layoutRefreshMs: 700
+      layoutRefreshMs: 700,
+      scrollDurationMs: 260,  // 点击回到顶部后的滚动时长（固定，不随时间线高度增加）
+      refreshFeedbackMs: 80   // 点击刷新后到真正 reload 之间的旋转反馈时间
     }
   };
 
@@ -114,11 +121,51 @@
     }
   }
 
+  // 回到顶部：自己按固定时长做补间滚动，easeOutCubic 先快后慢。
+  // 浏览器原生 behavior:'smooth' 的时长会随滚动距离线性增长，X 时间线很长时会滚好几秒，
+  // 这里无论距顶部多远都在 scrollDurationMs 内滚完。
+  let scrollTopAnimationToken = 0;
+
+  function cancelScrollTopAnimation() {
+    scrollTopAnimationToken++;
+  }
+
   function smoothScrollToTop() {
-    const behavior = isReducedMotion() ? 'auto' : 'smooth';
-    const scroller = getScroller();
-    if (scroller) scroller.scrollTo({ top: 0, behavior });
-    else window.scrollTo({ top: 0, behavior });
+    const startTop = getScrollTop();
+    if (startTop <= 0.5) return;
+    cancelScrollTopAnimation();
+    const token = scrollTopAnimationToken;
+    if (isReducedMotion()) {
+      setScrollTop(0);
+      return;
+    }
+    const duration = CONFIG.scrollTop.scrollDurationMs;
+    const startTime = performance.now();
+    const step = (now) => {
+      if (token !== scrollTopAnimationToken) return;
+      const progress = Math.min(1, Math.max(0, (now - startTime) / duration));
+      if (progress >= 1) {
+        setScrollTop(0);
+        return;
+      }
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setScrollTop(startTop * (1 - eased));
+      window.requestAnimationFrame(step);
+    };
+    window.requestAnimationFrame(step);
+  }
+
+  // 用户主动滚动（滚轮/触摸/翻页键）时立即停止回顶动画，不跟用户抢滚动条
+  function cancelScrollTopOnUserInput() {
+    const cancel = () => cancelScrollTopAnimation();
+    const passiveOptions = { capture: true, passive: true };
+    window.addEventListener('wheel', cancel, passiveOptions);
+    window.addEventListener('touchstart', cancel, passiveOptions);
+    window.addEventListener('touchmove', cancel, passiveOptions);
+    const scrollKeys = ['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' ', 'Spacebar'];
+    window.addEventListener('keydown', (event) => {
+      if (scrollKeys.includes(event.key)) cancel();
+    }, { capture: true });
   }
 
   // ---------------------------------------------------------- 新帖子提示条识别
@@ -498,17 +545,18 @@
     scheduleScan();
   }
 
-  // ------------------------------------------------------ 回到顶部悬浮按钮 UI
+  // -------------------------------------------------- 悬浮按钮 UI（刷新 + 回到顶部）
 
-  const topUI = (function createTopButton() {
+  const fabUI = (function createFloatingButtons() {
     const host = document.createElement('div');
     host.id = 'x-enhance-scroll-top';
+    // 两格：上格“回到顶部”（滚动后才显示，隐藏时占位不参与点击），下格“刷新”（始终显示）
     const hostStyles = {
       position: 'fixed',
       right: CONFIG.scrollTop.fallbackRight + 'px',
       bottom: CONFIG.scrollTop.fallbackBottom + 'px',
       width: CONFIG.scrollTop.fallbackSize + 'px',
-      height: CONFIG.scrollTop.fallbackSize + 'px',
+      height: (CONFIG.scrollTop.fallbackSize * 2 + CONFIG.scrollTop.gapAboveIcons) + 'px',
       'z-index': '2147483000',
       'pointer-events': 'none',
       margin: '0',
@@ -523,20 +571,29 @@
     const shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = `
       <style>
-        .x-top-btn {
+        .x-fab-stack {
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: var(--x-fab-gap, 12px);
+          width: 100%;
+          height: 100%;
+        }
+        .x-fab-btn {
           box-sizing: border-box;
           display: flex;
           align-items: center;
           justify-content: center;
+          flex: 0 0 auto;
           width: 100%;
-          height: 100%;
+          height: var(--x-fab-size, 55px);
           margin: 0;
           padding: 0;
           cursor: pointer;
           color: #0f1419;
           background-color: #ffffff;
           border: 1px solid #cfd9de;
-          border-radius: 14px;
+          border-radius: var(--x-fab-radius, 16px);
           box-shadow: rgba(101, 119, 134, 0.2) 0 0 15px, rgba(101, 119, 134, 0.15) 0 0 3px 1px;
           font: inherit;
           -webkit-tap-highlight-color: transparent;
@@ -545,40 +602,57 @@
           transform: translateY(6px) scale(0.96);
           pointer-events: none;
         }
-        .x-top-btn.x-top-btn--visible {
+        .x-fab-btn.x-fab-btn--visible {
           opacity: 1;
           transform: translateY(0) scale(1);
           pointer-events: auto;
         }
-        .x-top-btn:hover { background-color: #f7f9f9; }
-        .x-top-btn:active { transform: scale(0.94); }
-        .x-top-btn:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
-        @media (prefers-reduced-motion: reduce) {
-          .x-top-btn { transition: none; }
-        }
-        :host([data-theme="dark"]) .x-top-btn {
+        .x-fab-btn:hover { background-color: #f7f9f9; }
+        .x-fab-btn:active { transform: scale(0.94); }
+        .x-fab-btn:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+        :host([data-theme="dark"]) .x-fab-btn {
           color: #eff3f4;
           background-color: #16181c;
           border-color: #333639;
           box-shadow: rgba(255, 255, 255, 0.1) 0 0 15px, rgba(0, 0, 0, 0.45) 0 0 3px 1px;
         }
-        :host([data-theme="dark"]) .x-top-btn:hover { background-color: #22262b; }
-        .x-top-btn svg {
+        :host([data-theme="dark"]) .x-fab-btn:hover { background-color: #22262b; }
+        .x-fab-btn svg {
           display: block;
           width: 52%;
           height: 52%;
           pointer-events: none;
+          transform-origin: center;
+        }
+        @keyframes x-fab-spin {
+          to { transform: rotate(360deg); }
+        }
+        .x-refresh-btn--spinning svg {
+          animation: x-fab-spin 0.6s linear infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .x-fab-btn { transition: none; }
+          .x-refresh-btn--spinning svg { animation: none; }
         }
       </style>
-      <button class="x-top-btn" type="button" aria-label="回到顶部" title="回到顶部" tabindex="-1" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 19V5"></path>
-          <path d="M5.5 11.5 12 5l6.5 6.5"></path>
-        </svg>
-      </button>`;
-    const button = shadow.querySelector('.x-top-btn');
+      <div class="x-fab-stack">
+        <button class="x-fab-btn x-top-btn" type="button" aria-label="回到顶部" title="回到顶部" tabindex="-1" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 19V5"></path>
+            <path d="M5.5 11.5 12 5l6.5 6.5"></path>
+          </svg>
+        </button>
+        <button class="x-fab-btn x-refresh-btn x-fab-btn--visible" type="button" aria-label="刷新" title="刷新" tabindex="0" aria-hidden="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+            <path d="M21 3v5h-5"></path>
+          </svg>
+        </button>
+      </div>`;
+    const topButton = shadow.querySelector('.x-top-btn');
+    const refreshButton = shadow.querySelector('.x-refresh-btn');
 
-    let visible = false;
+    let topVisible = false;
     let lastLayoutKey = '';
     let lastLayoutAt = 0;
 
@@ -691,15 +765,18 @@
       return items;
     }
 
-    function applyLayout(size, right, bottom, radius) {
-      const key = size + '|' + right + '|' + bottom + '|' + radius;
+    function applyLayout(size, right, bottom, radius, gap) {
+      const key = [size, right, bottom, radius, gap].join('|');
       if (key === lastLayoutKey) return;
       lastLayoutKey = key;
       host.style.setProperty('width', size + 'px', 'important');
-      host.style.setProperty('height', size + 'px', 'important');
+      // 容器固定占两格 + 间距：下格刷新按钮贴住 bottom，上格回到顶部按钮出现时不会推动刷新按钮
+      host.style.setProperty('height', (size * 2 + gap) + 'px', 'important');
       host.style.setProperty('right', right + 'px', 'important');
       host.style.setProperty('bottom', bottom + 'px', 'important');
-      button.style.borderRadius = radius + 'px';
+      host.style.setProperty('--x-fab-size', size + 'px');
+      host.style.setProperty('--x-fab-radius', radius + 'px');
+      host.style.setProperty('--x-fab-gap', gap + 'px');
     }
 
     function updatePositionAndTheme() {
@@ -708,6 +785,7 @@
       let right = CONFIG.scrollTop.fallbackRight;
       let bottom = CONFIG.scrollTop.fallbackBottom;
       let radius = Math.round(size * 0.29);
+      let gap = CONFIG.scrollTop.gapAboveIcons;
       if (items.length) {
         const vw = viewportWidth();
         const vh = viewportHeight();
@@ -715,7 +793,6 @@
         size = Math.round(Math.max(24, Math.min(80, topItem.rect.width)) * 100) / 100;
         const rightmost = Math.max(...items.map(({ rect }) => rect.right));
         right = Math.max(8, Math.round((vw - rightmost) * 100) / 100);
-        let gap = CONFIG.scrollTop.gapAboveIcons;
         if (items.length > 1) {
           const gaps = [];
           for (let i = 1; i < items.length; i++) {
@@ -724,29 +801,29 @@
           }
           if (gaps.length) gap = Math.min(...gaps);
         }
+        // bottom 是容器底边（即刷新按钮底边）：与 X 上方悬浮图标之间保持同款间距
         bottom = Math.max(8, Math.round((vh - topItem.rect.top + gap) * 100) / 100);
         const refRadius = parseFloat(getComputedStyle(topItem.el).borderRadius);
         radius = Number.isFinite(refRadius) && refRadius > 0 ? refRadius : Math.round(size * 0.29);
       }
-      applyLayout(size, right, bottom, radius);
+      applyLayout(size, right, bottom, radius, gap);
       const theme = detectDarkTheme() ? 'dark' : 'light';
       if (host.dataset.theme !== theme) host.dataset.theme = theme;
     }
 
     function updateVisibility() {
       const shouldShow = getScrollTop() > CONFIG.scrollTop.showThreshold;
-      if (shouldShow !== visible) {
-        visible = shouldShow;
-        button.classList.toggle('x-top-btn--visible', visible);
-        button.tabIndex = visible ? 0 : -1;
-        button.setAttribute('aria-hidden', visible ? 'false' : 'true');
+      if (shouldShow !== topVisible) {
+        topVisible = shouldShow;
+        topButton.classList.toggle('x-fab-btn--visible', topVisible);
+        topButton.tabIndex = topVisible ? 0 : -1;
+        topButton.setAttribute('aria-hidden', topVisible ? 'false' : 'true');
       }
-      if (visible) {
-        const now = Date.now();
-        if (now - lastLayoutAt > CONFIG.scrollTop.layoutRefreshMs) {
-          lastLayoutAt = now;
-          updatePositionAndTheme();
-        }
+      // 刷新按钮始终显示，所以布局与主题不再以“回到顶部按钮可见”为前提，持续跟随 X 页面更新
+      const now = Date.now();
+      if (now - lastLayoutAt > CONFIG.scrollTop.layoutRefreshMs) {
+        lastLayoutAt = now;
+        updatePositionAndTheme();
       }
     }
 
@@ -761,10 +838,31 @@
       }, 60);
     }
 
-    button.addEventListener('click', (event) => {
+    topButton.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
       smoothScrollToTop();
+    });
+
+    let refreshing = false;
+    refreshButton.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (refreshing) return;
+      refreshing = true;
+      cancelScrollTopAnimation();
+      refreshButton.classList.add('x-refresh-btn--spinning');
+      refreshButton.setAttribute('aria-busy', 'true');
+      // 留出一点时间显示旋转反馈，再执行与浏览器刷新按钮等价的整页刷新
+      setTimeout(() => {
+        try {
+          window.location.reload();
+        } catch (err) {
+          refreshing = false;
+          refreshButton.classList.remove('x-refresh-btn--spinning');
+          refreshButton.removeAttribute('aria-busy');
+        }
+      }, CONFIG.scrollTop.refreshFeedbackMs);
     });
     window.addEventListener('scroll', scheduleUpdate, { capture: true, passive: true });
     window.addEventListener('resize', () => {
@@ -779,7 +877,230 @@
       updateVisibility();
     }
 
-    return { host, button, mount, updateVisibility, updatePositionAndTheme };
+    return { host, topButton, refreshButton, mount, updateVisibility, updatePositionAndTheme };
+  })();
+
+  // ---------------------------------------------------- X 字号同步（与选项页双向一致）
+
+  const fontController = (function createFontController() {
+    const FONT_STORAGE_KEY = 'xFontState';
+    const DISPLAY_PREFS_KEY = 'xweb.display';
+    const BASE_PX = 15; // X 新网页版正文基准：15px（--x-font-scale: 1）
+    const NATIVE_PX = {
+      xSmall: 13.5,
+      small: 14.25,
+      normal: 15,
+      large: 16.5,
+      xLarge: 18
+    };
+    const extApi = (typeof chrome !== 'undefined' && chrome && chrome.storage) ? chrome
+      : ((typeof browser !== 'undefined' && browser && browser.storage) ? browser : null);
+
+    let override = null; // { px, baseScale }：覆盖 X CSS 变量时生效
+    let observedNativeScale = 'normal';
+    let lastPersistedKey = '';
+    let initialized = false;
+
+    function isNativeScale(value) {
+      return typeof value === 'string' && Object.prototype.hasOwnProperty.call(NATIVE_PX, value);
+    }
+
+    function readDisplayPrefs() {
+      try {
+        const raw = localStorage.getItem(DISPLAY_PREFS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (err) {
+        return {};
+      }
+    }
+
+    // X 的用户设置以 localStorage 的 xweb.display.scale 为准，同时兼容 html[data-font-scale]
+    function readNativeScale() {
+      const prefs = readDisplayPrefs();
+      if (isNativeScale(prefs.scale)) return prefs.scale;
+      const attr = document.documentElement.getAttribute('data-font-scale');
+      if (isNativeScale(attr)) return attr;
+      return 'normal';
+    }
+
+    function measureBodyFontPx() {
+      const el = document.body || document.documentElement;
+      if (!el) return NATIVE_PX[readNativeScale()];
+      const px = parseFloat(getComputedStyle(el).fontSize);
+      return Number.isFinite(px) ? Math.round(px * 100) / 100 : NATIVE_PX[readNativeScale()];
+    }
+
+    function stateKey(state) {
+      if (!state) return '';
+      const overrideKey = state.override && Number.isFinite(Number(state.override.px))
+        ? [Number(state.override.px), state.override.baseScale || 'normal']
+        : null;
+      return JSON.stringify([Number(state.px), state.nativeScale || 'normal', overrideKey]);
+    }
+
+    function applyOverrideStyle() {
+      if (!override) return;
+      document.documentElement.style.setProperty('--x-font-scale', String(override.px / BASE_PX));
+    }
+
+    function clearInlineOverride() {
+      override = null;
+      document.documentElement.style.removeProperty('--x-font-scale');
+    }
+
+    // 写 X 自己的显示设置（原生五档时生效）
+    function setNativeScaleOnPage(scale) {
+      if (!isNativeScale(scale)) return;
+      const prefs = readDisplayPrefs();
+      prefs.scale = scale;
+      try {
+        localStorage.setItem(DISPLAY_PREFS_KEY, JSON.stringify(prefs));
+      } catch (err) { /* ignore */ }
+      observedNativeScale = scale;
+      if (scale === 'normal') document.documentElement.removeAttribute('data-font-scale');
+      else document.documentElement.setAttribute('data-font-scale', scale);
+    }
+
+    function persistState(state) {
+      if (!extApi) return;
+      const next = {
+        px: Math.round(Number(state.px) * 100) / 100,
+        nativeScale: state.nativeScale || 'normal',
+        override: state.override && Number.isFinite(Number(state.override.px))
+          ? { px: Number(state.override.px), baseScale: state.override.baseScale || 'normal' }
+          : null,
+        updatedAt: Date.now()
+      };
+      lastPersistedKey = stateKey(next);
+      try {
+        extApi.storage.local.set({ [FONT_STORAGE_KEY]: next });
+      } catch (err) { /* ignore */ }
+    }
+
+    function currentState() {
+      const actualPx = override ? override.px : measureBodyFontPx();
+      return {
+        px: actualPx,
+        nativeScale: observedNativeScale,
+        override: override ? { px: override.px, baseScale: override.baseScale } : null
+      };
+    }
+
+    function reportState(force = false) {
+      if (!initialized) return;
+      const state = currentState();
+      const key = stateKey(state);
+      if (!force && key === lastPersistedKey) return;
+      persistState(state);
+    }
+
+    function applyOverride(px, baseScale) {
+      override = { px, baseScale: baseScale || observedNativeScale || 'normal' };
+      applyOverrideStyle();
+    }
+
+    function applyStateFromStorage(next) {
+      if (!next) return;
+      if (next.override && Number.isFinite(Number(next.override.px))) {
+        const px = Math.min(32, Math.max(12, Number(next.override.px)));
+        applyOverride(px, next.override.baseScale || readNativeScale());
+        observedNativeScale = readNativeScale();
+        lastPersistedKey = stateKey(next);
+        return;
+      }
+      clearInlineOverride();
+      const targetScale = isNativeScale(next.nativeScale) ? next.nativeScale : readNativeScale();
+      if (targetScale !== readNativeScale()) setNativeScaleOnPage(targetScale);
+      else {
+        observedNativeScale = targetScale;
+        if (targetScale === 'normal') document.documentElement.removeAttribute('data-font-scale');
+        else document.documentElement.setAttribute('data-font-scale', targetScale);
+      }
+      observedNativeScale = targetScale;
+      lastPersistedKey = stateKey(next);
+    }
+
+    function handleNativeScaleChanged(nextScale) {
+      if (!isNativeScale(nextScale) || nextScale === observedNativeScale) return;
+      observedNativeScale = nextScale;
+      // 用户在 X 自己的设置里改了字号：扩展让出控制权，以 X 原生设置为准
+      clearInlineOverride();
+      reportState(true);
+    }
+
+    function init() {
+      const pageNative = readNativeScale();
+      observedNativeScale = pageNative;
+      if (!extApi) {
+        initialized = true;
+        return;
+      }
+      try {
+        extApi.storage.local.get({ [FONT_STORAGE_KEY]: null }, (items) => {
+          const saved = items && items[FONT_STORAGE_KEY];
+          if (saved && saved.override && Number.isFinite(Number(saved.override.px))) {
+            const baseScale = saved.override.baseScale || 'normal';
+            if (baseScale === pageNative) {
+              applyOverride(Math.min(32, Math.max(12, Number(saved.override.px))), baseScale);
+              lastPersistedKey = stateKey(saved);
+            } else {
+              // 离线期间 X 自己的字号被改过：以 X 当前设置为准并清掉扩展覆盖
+              clearInlineOverride();
+              initialized = true;
+              reportState(true);
+              return;
+            }
+          } else if (saved && isNativeScale(saved.nativeScale)) {
+            clearInlineOverride();
+            if (saved.nativeScale !== pageNative) setNativeScaleOnPage(saved.nativeScale);
+            else {
+              observedNativeScale = saved.nativeScale;
+              if (saved.nativeScale === 'normal') document.documentElement.removeAttribute('data-font-scale');
+              else document.documentElement.setAttribute('data-font-scale', saved.nativeScale);
+            }
+            lastPersistedKey = stateKey(saved);
+          } else {
+            initialized = true;
+            reportState(true);
+            return;
+          }
+          initialized = true;
+        });
+      } catch (err) {
+        initialized = true;
+      }
+    }
+
+    if (extApi && extApi.storage && extApi.storage.onChanged) {
+      extApi.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local' || !changes[FONT_STORAGE_KEY]) return;
+        const next = changes[FONT_STORAGE_KEY].newValue;
+        if (!next || stateKey(next) === lastPersistedKey) return;
+        applyStateFromStorage(next);
+      });
+    }
+
+    // 监听 X 自己修改 html[data-font-scale]（用户在 X 设置页切换字号）
+    try {
+      const attrObserver = new MutationObserver(() => {
+        const pageNative = readNativeScale();
+        if (pageNative !== observedNativeScale) handleNativeScaleChanged(pageNative);
+      });
+      attrObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-font-scale'] });
+    } catch (err) { /* ignore */ }
+
+    // X 可能只更新 localStorage 或延迟应用样式，定期核对一次（无变化时不写存储）
+    setInterval(() => {
+      const pageNative = readNativeScale();
+      if (pageNative !== observedNativeScale) {
+        handleNativeScaleChanged(pageNative);
+        return;
+      }
+      reportState();
+    }, 1000);
+
+    return { init };
   })();
 
   // --------------------------------------------------------------- 启动与路由
@@ -789,7 +1110,9 @@
       setTimeout(start, 100);
       return;
     }
-    topUI.mount();
+    fabUI.mount();
+    cancelScrollTopOnUserInput();
+    fontController.init();
 
     const bodyObserver = new MutationObserver(() => {
       if (isHomeTimeline()) scheduleScan();
@@ -810,7 +1133,7 @@
         lastClick = { el: null, text: '', at: 0 };
       }
       if (isHomeTimeline()) scheduleScan();
-      topUI.updateVisibility();
+      fabUI.updateVisibility();
     }, 450);
 
     scheduleScan();

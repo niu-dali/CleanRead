@@ -1,15 +1,9 @@
 var defaultSites = {
-  "* BPC settings": {
+  "* 扩展设置": {
     domain: "###"
-  },
-  "Show options on update": {
-    domain: "#options_on_update"
   },
   "Enable new sites by default": {
     domain: "#options_enable_new_sites"
-  },
-  "Check for update rules at startup": {
-    domain: "#options_optin_update_rules"
   },
   "* Default sites": {
     domain: "###"

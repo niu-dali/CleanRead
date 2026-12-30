@@ -2,7 +2,6 @@
 var ext_api = chrome || browser;
 var manifestData = ext_api.runtime.getManifest();
 var ext_chromium = !!manifestData.key;
-var ext_name = manifestData.name;
 var ext_version = manifestData.version;
 var ext_manifest_version = manifestData.manifest_version;
 var navigator_ua = navigator.userAgent;
@@ -30,7 +29,6 @@ if (typeof ext_api.action !== 'object') {
 var dompurify_sites = [];
 var optin_setcookie = false;
 var optin_fetch = false;
-var optin_update = true;
 var blocked_referer = false;
 var domain;
 
@@ -221,44 +219,6 @@ function setDefaultOptions() {
     })
   }, function () {
     ext_api.runtime.openOptionsPage();
-  });
-}
-
-function check_sites_updated(sites_updated_json, optin_update = false) {
-  fetch(sites_updated_json)
-  .then(response => {
-    if (response.ok) {
-      response.json().then(json => {
-        json = filterObject(json, function (val, key) {
-          let domain_filter = [];
-          return (val.domain && !domain_filter.includes(val.domain) && !(val.upd_version && (val.upd_version <= ext_version)) && !(val.upd_version_min && (val.upd_version_min > ext_version)))
-        });
-        expandSiteRules(json, true);
-        ext_api.storage.local.set({
-          sites_updated: json
-        });
-        if (!optin_update) {
-          let updated_ext_version_new = Object.values(json).map(x => x.upd_version || '').sort().pop();
-          if (updated_ext_version_new) {
-            ext_api.management.getSelf(function (result) {
-              if (result.installType === 'development')
-                setExtVersionNew(updated_ext_version_new);
-            })
-          }
-        }
-      })
-    }
-  }).catch(err => false);
-}
-
-var ext_path = 'https://gitflic.ru/project/magnolia1234/bpc_updates/blob/raw?file=';
-var sites_updated_json = 'sites_updated.json';
-var sites_updated_json_online = ext_path + sites_updated_json;
-var self_hosted = !!(manifestData.update_url || (manifestData.browser_specific_settings && manifestData.browser_specific_settings.gecko.update_url));
-
-function clear_sites_updated() {
-  ext_api.storage.local.set({
-    sites_updated: {}
   });
 }
 
@@ -823,7 +783,7 @@ function set_rules(sites, sites_updated, sites_custom) {
         if (!custom) {
           let isCustomSite = matchDomain(customSites_domains, domain);
           let customSite_title = isCustomSite ? Object.keys(customSites).find(key => customSites[key].domain === isCustomSite) : '';
-          if (customSite_title && !customSitesExt_remove.includes(isCustomSite)) {
+          if (customSite_title) {
             // add default block_regex
             let block_regex_default = '';
             if (rule.hasOwnProperty('block_regex'))
@@ -936,12 +896,15 @@ ext_api.storage.local.get({
   sites_updated: {},
   sites_excluded: [],
   ext_version_old: '2.3.9.0',
-  ext_update_check: 0,
   optIn: false,
-  optInFetch: false,
-  optInUpdate: true
+  optInFetch: false
 }, function (items) {
   var sites = items.sites;
+  if (sites['* BPC settings'] && !sites['* 扩展设置']) {
+    sites['* 扩展设置'] = sites['* BPC settings'];
+    delete sites['* BPC settings'];
+    ext_api.storage.local.set({ sites: sites });
+  }
   optionSites = sites;
   var sites_default = items.sites_default;
   customSites = items.sites_custom;
@@ -955,7 +918,6 @@ ext_api.storage.local.get({
   var ext_version_old = items.ext_version_old;
   optin_setcookie = items.optIn;
   optin_fetch = items.optInFetch;
-  optin_update = items.optInUpdate;
   excludedSites = items.sites_excluded;
 
   enabledSites = Object.values(sites).filter(function (val) {
@@ -993,15 +955,6 @@ ext_api.storage.local.get({
       ext_api.storage.local.set({
         sites: sites
       });
-    } else {
-      ext_api.management.getSelf(function (result) {
-        if ((result.installType === 'development' || (result.installType !== 'development' && !enabledSites.includes('#options_on_update')))) {
-          let new_groups = ['###_de_berliner_verlag', '###_usa_future'];
-          let open_options = new_groups.some(group => !enabledSites.includes(group) && grouped_sites[group].some(domain => enabledSites.includes(domain) && !customSites_domains.includes(domain)));
-          if (open_options)
-            ext_api.runtime.openOptionsPage();
-        }
-      });
     }
     // disable custom domain for removed default site
     let rm_default_custom_sites = filterObject(customSites, function (val, key) {
@@ -1024,20 +977,6 @@ ext_api.storage.local.get({
     rule_excluded_base_domains = disabledSites.filter(x => !x.match(/(^###|_)/) && !gpw_domains.includes(x));
   }
   set_rules(sites, updatedSites, customSites);
-  if (enabledSites.includes('#options_optin_update_rules') && self_hosted) {
-    sites_updated_json = sites_updated_json_online;
-    //sites_custom_ext_json = ext_path + 'sites_custom.json';
-  }
-  var ext_update_check = items.ext_update_check;
-  if (!ext_update_check || (Date.now() - ext_update_check > 3 * 60 * 60 * 1000)) {
-    if (optin_update)
-      check_update();
-    check_sites_updated(sites_updated_json, optin_update);
-    check_sites_custom_ext(optin_update);
-    ext_api.storage.local.set({
-      ext_update_check: Date.now()
-    });
-  }
   setTimeout(function () {
   if (!Object.keys(sites).length)
     ext_api.runtime.openOptionsPage();
@@ -1149,20 +1088,11 @@ ext_api.storage.onChanged.addListener(function (changes, namespace) {
         }
       }
     }
-    if (key === 'ext_version_new') {
-      ext_version_new = storageChange.newValue;
-    }
-    if (key === 'ext_upd_version_new') {
-      ext_upd_version_new = storageChange.newValue;
-    }
     if (key === 'optIn') {
       optin_setcookie = storageChange.newValue;
     }
     if (key === 'optInFetch') {
       optin_fetch = storageChange.newValue;
-    }
-    if (key === 'optInUpdate') {
-      optin_update = storageChange.newValue;
     }
   }
 });
@@ -1171,11 +1101,6 @@ ext_api.storage.onChanged.addListener(function (changes, namespace) {
 ext_api.runtime.onInstalled.addListener(function (details) {
   if (details.reason == "install") {
     setDefaultOptions();
-  } else if (details.reason == "update") {
-    ext_api.management.getSelf(function (result) {
-      if (enabledSites.includes('#options_on_update') && result.installType !== 'development')
-        ext_api.runtime.openOptionsPage();
-    });
   }
 });
 
@@ -1740,32 +1665,6 @@ if (matchUrlDomain(change_headers, details.url) && !ignore_types.includes(detail
 
 }// manifest v2
 
-function check_sites_custom_ext(optin_update) {
-  fetch(sites_custom_ext_json)
-  .then(response => {
-    if (response.ok) {
-      response.json().then(json => {
-        customSitesExt = Object.values(json).map(x => x.domain);
-        if (!optin_update) {
-          if (json['###_remove_sites'] && json['###_remove_sites'].cs_code) {
-            customSitesExt_remove = json['###_remove_sites'].cs_code.split(/,\s*/);
-            let upd_match = customSitesExt_remove.filter(x => x.match(/^###_custom_/));
-            if (upd_match.length) {
-              ext_api.storage.local.set({
-                sites_custom_upd_version: upd_match[0].replace('###_custom_', '')
-              });
-            }
-          }
-        }
-      })
-    }
-  }).catch(err => false);
-}
-
-var customSitesExt = [];
-var customSitesExt_remove = [];
-var sites_custom_ext_json = 'custom/sites_custom.json';
-
 ext_api.tabs.onUpdated.addListener(function (tabId, info, tab) { updateBadge(tab); });
 ext_api.tabs.onActivated.addListener(function (activeInfo) { if (activeInfo.tabId) ext_api.tabs.get(activeInfo.tabId, updateBadge); });
 
@@ -1792,8 +1691,6 @@ function updateBadge(activeTab) {
     }
     if (matchUrlDomain(gpw_no_badge_domains, currentUrl))
       badgeText = '';
-    if (ext_upd_version_new > ext_version)
-      badgeText = '^' + badgeText;
     let isDefaultSite = matchUrlDomain(defaultSites_domains, currentUrl);
     let isCustomSite = matchUrlDomain(customSites_domains, currentUrl);
     let isUpdatedSite = matchUrlDomain(updatedSites_domains_new, currentUrl);
@@ -1808,75 +1705,12 @@ function updateBadge(activeTab) {
         ext_api.action.setBadgeText({text: badgeText});
       });
     } else {
-      if (!badgeText && matchUrlDomain(customSitesExt, currentUrl))
-        badgeText = '+C';
       if (color && badgeText)
         ext_api.action.setBadgeBackgroundColor({color: color});
       ext_api.action.setBadgeText({text: badgeText});
     }
   } else
       ext_api.action.setBadgeText({text: badgeText});
-}
-
-function setExtVersionNew(check_ext_version_new, check_ext_upd_version_new = check_ext_version_new) {
-  ext_version_new = check_ext_version_new;
-  ext_upd_version_new = check_ext_upd_version_new;
-  ext_api.storage.local.set({
-    ext_version_new: ext_version_new,
-    ext_upd_version_new: ext_upd_version_new
-  });
-}
-
-var ext_version_new, ext_upd_version_new;
-function check_update() {
-  let manifest_new = ext_path + 'manifest.json';
-  fetch(manifest_new)
-  .then(response => {
-    if (response.ok) {
-      response.json().then(json => {
-        let json_ext_version_new = json['version'];
-        ext_api.management.getSelf(function (result) {
-          if (result.installType !== 'development') {
-            if (manifestData.browser_specific_settings && manifestData.browser_specific_settings.gecko.update_url) {
-              let json_upd_version_new = manifestData.browser_specific_settings.gecko.update_url;
-              fetch(json_upd_version_new)
-              .then(response => {
-                if (response.ok) {
-                  response.json().then(upd_json => {
-                    if (upd_json.addons) {
-                      let ext_id = manifestData.browser_specific_settings.gecko.id;
-                      let json_ext_upd_version_new = upd_json.addons[ext_id].updates[0].version;
-                      setExtVersionNew(json_ext_version_new, json_ext_upd_version_new);
-                    }
-                  })
-                } else
-                  setExtVersionNew(json_ext_version_new, '1');
-              }).catch(err => setExtVersionNew(json_ext_version_new, '1'));
-            } else if (manifestData.update_url) {
-              let json_upd_version_new = manifestData.update_url;
-              fetch(json_upd_version_new)
-              .then(response => {
-                if (response.ok) {
-                  response.text().then(upd_html => {
-                    if (upd_html.includes(".crx' version='")) {
-                      let json_ext_upd_version_new = upd_html.split(".crx' version='")[1].split("'")[0];
-                      setExtVersionNew(json_ext_version_new, json_ext_upd_version_new);
-                    }
-                  })
-                } else
-                  setExtVersionNew(json_ext_version_new, '1');
-              }).catch(err => setExtVersionNew(json_ext_version_new, '1'));
-            }
-          } else
-            setExtVersionNew(json_ext_version_new);
-        })
-        ext_api.storage.local.set({
-          sites_custom_upd_version: json['sites_custom_upd_version'] || ''
-        });
-      })
-    } else
-      setExtVersionNew('');
-  }).catch(err => setExtVersionNew(''));
 }
 
 function site_switch() {
@@ -2081,15 +1915,6 @@ ext_api.runtime.onMessage.addListener(function (message, sender) {
   }
   if (message.request === 'site_switch') {
     site_switch();
-  }
-  if (message.request === 'check_sites_updated') {
-    check_sites_updated(sites_updated_json_online);
-  }
-  if (message.request === 'clear_sites_updated') {
-    clear_sites_updated();
-  }
-  if (message.request === 'check_update') {
-    check_update();
   }
   if (message.request === 'popup_show_toggle') {
     ext_api.tabs.query({
@@ -2298,8 +2123,6 @@ function compareKey(firstStr, secondStr) {
 
 function isSiteEnabled(details) {
   var enabledSite = matchUrlDomain(enabledSites, details.url);
-  if (!ext_name.startsWith('Bypass Paywalls Clean') || !(self_hosted || /0$/.test(ext_version)))
-    enabledSite = '';
   if (enabledSite in restrictions) {
     return restrictions[enabledSite].test(details.url);
   }

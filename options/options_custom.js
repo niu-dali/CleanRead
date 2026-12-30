@@ -74,7 +74,7 @@ function export_options() {
     a.href = window.URL.createObjectURL(file);
     let date = new Date();
     let dateStr = new Date(date.getTime() - (date.getTimezoneOffset() * 60000)).toISOString().split("T")[0];
-    a.download = 'bypass_paywalls_clean_custom_' + dateStr + '.txt';
+    a.download = 'custom_sites_' + dateStr + '.txt';
     a.click();
   });
 }
@@ -122,12 +122,9 @@ function randomInt(max) {
   return Math.floor(Math.random() * Math.floor(max));
 }
 
-// Import custom sites from local/online
-function import_url_options(e, online) {
-  let url = '/custom/sites_custom.json';
-  if (online)
-    url = 'https://gitflic.ru/project/magnolia1234/bpc_updates/blob/raw?file=sites_custom.json';
-  fetch(url)
+// Import custom sites from bundled sample
+function import_url_options() {
+  fetch('/custom/sites_custom.json')
   .then(response => {
     if (response.ok) {
       response.text().then(result => {
@@ -332,8 +329,7 @@ var perm_origins;
 function renderOptions() {
   ext_api.storage.local.get({
     sites_custom: {},
-    sites_updated: {},
-    sites_custom_upd_version: ''
+    sites_updated: {}
   }, function (items) {
     var sites_custom = sortJson(items.sites_custom);
     var sites_custom_domains_new = Object.values(sites_custom).filter(x => x.domain && !defaultSites_domains.includes(x.domain)).map(x => x.group ? x.group.split(',').filter(x => x).map(x => x.trim()) : x.domain).flat();
@@ -519,19 +515,7 @@ function renderOptions() {
       }
     });
 
-    var sites_custom_upd_version = items.sites_custom_upd_version;
-    if (sites_custom['###_remove_sites'] && sites_custom['###_remove_sites'].cs_code) {
-      let custom_version = '';
-      let match = sites_custom['###_remove_sites'].cs_code.split(/,\s*/).filter(x => x.match(/^###_custom_/));
-      if (match.length)
-        custom_version = match[0].replace('###_custom_', '');
-      if (custom_version < sites_custom_upd_version) {
-        var custom_update = document.getElementById('custom-update');
-        custom_update.style = 'font-weight: bold; color: red; margin: 20px 0px;';
-        custom_update.innerText = '自定义站点已更新（请从本地/在线导入）！\r\n';
-      }
-    }
-  });
+    });
   
   var custom_enabled = document.getElementById('custom-enabled');
   ext_api.permissions.contains({
@@ -575,8 +559,7 @@ document.getElementById('sort').addEventListener('click', sort_options);
 document.getElementById('export').addEventListener('click', export_options);
 document.getElementById('import').onclick = function () {importInput.click()}
 document.getElementById('importInput').addEventListener("change", import_options, false);
-document.getElementById('import_local').addEventListener('click', e => import_url_options(e, false));
-document.getElementById('import_online').addEventListener('click', e => import_url_options(e, true));
+document.getElementById('import_local').addEventListener('click', import_url_options);
 document.getElementById('add').addEventListener('click', add_options);
 document.getElementById('delete').addEventListener('click', delete_options);
 document.getElementById('delete_default').addEventListener('click', delete_default_options);

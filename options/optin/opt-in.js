@@ -101,25 +101,6 @@ window.addEventListener("load", function () {
 
     }// custom_switch
 
-    var update_enabled = document.getElementById('update-enabled');
-    ext_api.storage.local.get({optInUpdate: true}, function (result) {
-        update_enabled.innerText = result.optInUpdate ? '是' : '否';
-    });
-
-    document.getElementById("update-enable").addEventListener("click", function () {
-        ext_api.storage.local.set({
-            "optInUpdate": true
-        });
-        update_enabled.innerText = '是';
-    });
-
-    document.getElementById("update-disable").addEventListener("click", function () {
-        ext_api.storage.local.set({
-            "optInUpdate": false
-        });
-        update_enabled.innerText = '否';
-    });
-
     if (!ext_chromium) { // fetch consent (Firefox only)
 
     var fetch_enabled = document.getElementById('fetch-enabled');

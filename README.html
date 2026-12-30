@@ -139,9 +139,8 @@ img { max-width: 100%; height: auto; }
         </style>
   </head>
   <body>
-    <h1 id="bypass-paywalls-clean-for-chrome">Bypass Paywalls Clean（绕过付费墙 纯净版）Chrome 版</h1>
+    <h1 id="bypass-paywalls-clean-for-chrome">绕过付费墙 纯净版 Chrome 版</h1>
     <p>
-      <a href="https://gitflic.ru/project/magnolia1234/bypass-paywalls-chrome-clean">在线</a>
     </p>
     <p>本扩展可让你阅读已设置付费墙的（受支持）网站上的文章。<br />
 你也可将某个域名添加为自定义站点，尝试绕过付费墙。<br />
@@ -187,62 +186,36 @@ img { max-width: 100%; height: auto; }
     <h3 id="installation">安装</h3>
     <p>本扩展未上架 Google Chrome 网上应用店。<br />
 以下说明适用于在基于 <a href="https://en.wikipedia.org/wiki/Chromium_(web_browser)">Chromium</a> 的桌面浏览器中安装第三方扩展。<br />
-在扩展开发者模式下，你始终可以通过 <em>加载解压版</em> 安装 BPC（最新 master 版本，但无自动更新），或通过 crx 文件安装（最新发布版本并自动更新，但可能需要将扩展加入白名单）。<br />
+在扩展开发者模式下，通过 <em>加载解压版</em> 安装本扩展（不启用自动更新）。<br />
 你可以通过工具栏扩展菜单（拼图形状图标）将扩展图标添加/固定到工具栏。</p>
     <h4 id="load-unpacked-chrome-ms-edge-or-brave-all-desktop">加载解压版：Chrome、MS Edge 或 Brave（全部桌面端）</h4>
-    <p>* 或将扩展加入白名单，并安装可自动更新的 crx 文件（见下一节）</p>
     <ol>
-      <li>从 <a href="https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass-paywalls-chrome-clean-master.zip">GitFlic</a> 将此仓库下载为 zip 文件</li>
       <li>解压文件，应得到名为 <em>bypass-paywalls-chrome-clean-master</em> 的文件夹</li>
       <li>将文件夹移动到电脑上的永久位置（安装后请勿删除该文件夹）。</li>
       <li>打开扩展页面：<em>chrome://extensions</em></li>
       <li>启用开发者模式。</li>
       <li>点击 <em>加载解压版</em>，选择/打开扩展文件夹（其中包含 manifest.json 文件）。</li>
     </ol>
-    <p>*  默认情况下 BPC 的主机权限有限，但你可以选择启用自定义站点（并清除 Cookie/屏蔽未列出站点的通用付费墙脚本）。你也可以仅为自己添加的自定义站点申请主机权限（或点击扩展图标上的 <em>清除 Cookie</em>，为当前站点申请主机权限）。</p>
-    <h4 id="crx-file-other-chromium-browsers-operavivaldiyandex">CRX 文件：其他 Chromium 浏览器（Opera/Vivaldi/Yandex）</h4>
-    <p>* 或将扩展加入白名单以用于 Chrome、MS Edge 或 Brave（参见说明 <a href="allowlist/README.html">本地</a> 或 <a href="https://gitflic.ru/project/magnolia1234/bypass-paywalls-chrome-clean/blob?file=allowlist%2FREADME.md">在线</a>）</p>
-    <ol>
-      <li>从 <a href="https://gitflic.ru/project/magnolia1234/bpc_uploads">GitFlic</a> 下载最新发布版本（crx 文件）</li>
-      <li>在浏览器中打开扩展页面：<em>chrome://extensions</em></li>
-      <li>启用开发者模式。</li>
-      <li>将 crx 文件拖拽到页面任意位置以导入（若已有活动的“加载解压版”安装，请先移除它（并备份你的自定义站点），以便自动更新）。</li>
-    </ol>
-    <p>* 默认情况下 BPC 的权限有限，但你可以选择启用自定义站点（并清除 Cookie/屏蔽未列出站点的通用付费墙脚本）。你也可以仅为自己添加的自定义站点申请主机权限（或点击扩展图标上的 <em>清除 Cookie</em>，为当前站点申请主机权限）。</p>
-    <h3 id="update">更新</h3>
-    <p>对于 crx 安装：扩展会自动更新或在（chrome://extensions 中）检查更新。<br />
-当扩展需要为新添加的域名申请主机权限时，可能会被禁用（在 Chrome/Edge 中）：选择启用/停用一次自定义站点即可消除此“错误”（浏览器会记住已授予的主机权限）。</p>
-    <p>对于 zip 安装（加载解压版/开发者模式）：将文件解压到安装文件夹（并重新加载扩展）。</p>
-    <p>你也可以在启动时检查（发布后）的站点规则更新（选项启用）；仅在修复版发布后约 10 天内可用。<br />
-对于新（更新）的站点，你同样需要选择启用自定义站点/为新域名申请主机权限（或等待新版本发布）。</p>
-    <h4 id="android">Android</h4>
-    <p>从 Google Play 商店安装 <a href="https://play.google.com/store/apps/details?id=net.quetta.browser">Quetta Browser</a>。你有两种选择：</p>
-    <ul>
-      <li>以 crx 文件的形式从 <a href="https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass-paywalls-chrome-clean-latest.crx">GitFlic</a> 加载最新发布版本（自动更新，无需白名单）</li>
-      <li>安装最新的 master zip 文件（无自动更新，自定义站点请使用 custom 文件夹中的 manifest.json）。</li>
-    </ul>
-    <p>* 自定义站点请使用 <a href="https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass-paywalls-chrome-clean-android-custom.crx">android-custom crx 文件</a>（Android 上不授予主机权限）。<br />
-* Quetta Browser 可能在更新（主机权限）时禁用该扩展：请重新启用，或安装 android-custom crx 文件。<br />
-* <a href="https://play.google.com/store/apps/details?id=com.kiwibrowser.browser">Kiwi Browser</a> 已官方停止维护，但本扩展仍会继续更新。<br />
-* Lemur Browser 和 Edge Canary for Android 仍相当不稳定（扩展未（完全）受支持）。</p>
-    <h4 id="firefox">Firefox</h4>
-    <p>访问 Bypass Paywalls Clean 在 GitFlic 上的 <a href="https://gitflic.ru/project/magnolia1234/bypass-paywalls-firefox-clean">Firefox 仓库</a>。<br />
-或从 <a href="https://gitflic.ru/project/magnolia1234/bpc_uploads">GitFlic</a> 以 xpi 文件形式安装最新发布版本</p>
-    <h4 id="iosipados">iOS/iPadOS</h4>
-    <p>使用带有自定义（内容）过滤器与用户脚本（管理器）的广告拦截器：<a href="https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean-filters">Bypass Paywalls Clean filters</a>（请阅读说明）。</p>
-    <p>尽管 <a href="https://apps.apple.com/us/app/orion-browser-by-kagi/id1484498200">Orion Browser</a> 支持安装本扩展，但它在许多站点上无法正常工作（iOS/iPadOS 上的 WebExtensions API 支持不完整）。</p>
+    <p>*  默认情况下 本扩展 的主机权限有限，但你可以选择启用自定义站点（并清除 Cookie/屏蔽未列出站点的通用付费墙脚本）。你也可以仅为自己添加的自定义站点申请主机权限（或点击扩展图标上的 <em>清除 Cookie</em>，为当前站点申请主机权限）。</p>
+<h3 id="update">更新</h3>
+<p>本扩展不启用自动更新与更新提醒；更新时替换扩展文件夹中的文件，然后在 chrome://extensions 中点击“重新加载”。</p>
+<h4 id="android">Android</h4>
+<p>在支持扩展的移动浏览器中加载扩展文件夹（自定义站点使用 custom 文件夹中的 manifest.json）。</p>
+<h4 id="firefox">Firefox</h4>
+<p>本分支仅适配 Chromium 桌面浏览器。</p>
+<h4 id="iosipados">iOS/iPadOS</h4>
+<p>暂不支持。</p>
     <h3 id="troubleshooting">故障排除</h3>
     <ul>
       <li>如果某个站点无法使用，请先尝试关闭你的广告拦截器（或其他扩展）并刷新页面。</li>
       <li>确保该（新）站点已在“选项”中勾选（或搜索该域名时不在 no-fix 列表中）。</li>
       <li>通过扩展图标（弹出窗口）清除 Cookie，并为该站点授予主机权限（或选择启用自定义站点）。</li>
       <li>你已启用的部分站点会被登出。</li>
-      <li>确保你运行的是 Bypass Paywalls Clean 的最新版本。</li>
+      <li>确保你运行的是 绕过付费墙 纯净版 的最新版本。</li>
       <li>部分站点需要更改 referer/user-agent（例如不要通过 AdGuard 的 Tracking Protection 极限设置来屏蔽/隐藏）。</li>
       <li>archive.is/today 在使用 Cloudflare 的安全 DNS 时无法工作（或在你更改归档站点的 referer/user-agent 时）。</li>
-      <li>对于 Google Search/Inspection Tool 测试网址，查看被测页面，将 html（标签）代码复制到 <a href="https://codebeautify.org/htmlviewer">https://codebeautify.org/htmlviewer</a> 并 <em>在新窗口中打开</em>：点击一次 BPC 图标以清理页面布局（或在桌面端使用工具并在新标签页打开截图）。</li>
+      <li>对于 Google Search/Inspection Tool 测试网址，查看被测页面，将 html（标签）代码复制到 <a href="https://codebeautify.org/htmlviewer">https://codebeautify.org/htmlviewer</a> 并 <em>在新窗口中打开</em>：点击一次 本扩展 图标以清理页面布局（或在桌面端使用工具并在新标签页打开截图）。</li>
       <li>部分站点需要重定向到 amp 页面（这可能因 amp-to-html 扩展或浏览器设置导致重定向循环，例如 Brave &gt; 设置 &gt; 隐私和安全 &gt; 自动重定向 AMP 页面、Kiwi Browser (Android) &gt; 设置 &gt; 隐私和安全 &gt; 移除 AMP，或 Quetta Browser (Android) &gt; 设置 &gt; 隐私保护 &gt; 高级 &gt; 自动去除 AMP）。</li>
-      <li>如果以上方法均无效，你可以在 <a href="https://github.com/bpc-clone/bpc_chrome_support/issues">GitHub</a> 上提交问题。</li>
       <li>务必提供所使用的扩展版本、付费墙文章（网址），并详细描述问题。</li>
       <li>本扩展与广告拦截器 <a href="https://chrome.google.com/webstore/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm">uBlock Origin (mv2)</a> 或 <a href="https://chromewebstore.google.com/detail/adguard-adblocker/bgnkhhnnamicmpeenaelnjfhikgbkllg">AdGuard AdBlocker</a> 搭配使用效果最佳。</li>
       <li>如果你生活在欧盟，还可以考虑向广告拦截器添加以下过滤器（以移除 Cookie 警告）：<a href="https://secure.fanboy.co.nz/fanboy-cookiemonster.txt">Easylist Cookies</a> | <a href="https://www.i-dont-care-about-cookies.eu/abp">I don't care about cookies custom filter</a>。部分站点需要为（社交）媒体设置同意 Cookie。</li>
@@ -1205,10 +1178,9 @@ Rheinische Post Mediengruppe 类似站点<br /><a href="https://ga.de">General-A
     </p>
     <h3 id="sites-with-limited-number-of-free-articles">免费文章数量受限的网站</h3>
     <p>免费文章限制通常可以通过移除该站点的 Cookie 来绕过。<br />
-点击 BPC 图标，然后在弹出窗口中点击 <em>清除 Cookie</em> 按钮（对于不受支持的站点，请为该域名授予主机权限）。<br />
+点击 本扩展 图标，然后在弹出窗口中点击 <em>清除 Cookie</em> 按钮（对于不受支持的站点，请为该域名授予主机权限）。<br />
 如果移除 Cookie 有效，你也可以将该站点添加为自定义站点。</p>
     <h3 id="new-site-requests">新增网站请求</h3>
-    <p>你可以 <a href="https://github.com/bpc-clone/bpc_chrome_support/issues">提交新网站的请求</a><br />
 请使用问题模板，阅读以下说明并分享你的结果，以便更快处理。<br />
 在请求新网站之前，请记得先查看之前的请求。</p>
     <ol>
@@ -1222,7 +1194,7 @@ Rheinische Post Mediengruppe 类似站点<br /><a href="https://ga.de">General-A
     <h3 id="add-custom-site">添加自定义站点</h3>
     <p>添加你自己的自定义站点/分组（分组请使用逗号分隔的列表；将域名设置为类似 group_... 的形式）。<br />
 勾选弹出菜单中的“选项”链接，进入自定义站点。<br />
-*  默认情况下 BPC 的主机权限有限，但你可以选择启用自定义站点（并清除 Cookie/屏蔽未列出站点的通用付费墙脚本）。你也可以仅为自己添加的自定义站点申请主机权限（或点击扩展图标上的 <em>清除 Cookie</em>，为当前站点申请主机权限）。</p>
+*  默认情况下 本扩展 的主机权限有限，但你可以选择启用自定义站点（并清除 Cookie/屏蔽未列出站点的通用付费墙脚本）。你也可以仅为自己添加的自定义站点申请主机权限（或点击扩展图标上的 <em>清除 Cookie</em>，为当前站点申请主机权限）。</p>
     <p>默认情况下，站点的 Cookie/本地存储会被屏蔽/移除（例如，当遇到计量付费墙时绕过文章限制）。</p>
     <p>可选的自定义项：</p>
     <ul>
@@ -1241,19 +1213,16 @@ Rheinische Post Mediengruppe 类似站点<br /><a href="https://ga.de">General-A
       <li>移除/取消隐藏 dom 中的元素（开发者可选；参见示例）</li>
     </ul>
     <p>
-      <a href="https://gitflic.ru/project/magnolia1234/bpc_updates/blob/raw?file=sites_custom.json">下载自定义站点的示例列表</a>
     </p>
     <h3 id="add-excluded-site">添加排除站点</h3>
     <p>添加排除的站点/域名（用于你的订阅）。<br />
 你也可以排除某个归组在选项中的特定域名。</p>
     <h3 id="changelog-releases">更新日志-发布版本</h3>
     <ul>
-      <li>访问更新日志页面：<a href="changelog.txt">本地</a> 或 <a href="https://gitflic.ru/project/magnolia1234/bypass-paywalls-chrome-clean/blob/raw?file=changelog.txt">在线</a></li>
-      <li>从 <a href="https://gitflic.ru/project/magnolia1234/bpc_uploads">GitFlic</a> 下载最新版本</li>
     </ul>
     <h3 id="license">许可证</h3>
     <ul>
-      <li>Bypass Paywalls Clean 采用 <a href="LICENSE.txt">MIT 许可证</a>。</li>
+      <li>绕过付费墙 纯净版 采用 <a href="LICENSE.txt">MIT 许可证</a>。</li>
     </ul>
     <h3 id="disclaimer">免责声明</h3>
     <ul>
