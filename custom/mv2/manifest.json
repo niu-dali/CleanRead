@@ -34,5 +34,5 @@
     "webRequestBlocking",
     "*://*/*"
   ],
-  "version": "4.5.1.1"
+  "version": "4.5.1.2"
 }

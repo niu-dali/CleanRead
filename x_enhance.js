@@ -11,7 +11,7 @@
   'use strict';
 
   if (window.top !== window.self) return;
-  const SCRIPT_VERSION = '4.5.1.1';
+  const SCRIPT_VERSION = '4.5.1.2';
   // 扩展重新加载后，旧页面里可能还残留旧版内容脚本；按版本号允许新脚本重新接管
   if (window.__xEnhanceInitializedVersion === SCRIPT_VERSION) return;
   window.__xEnhanceInitializedVersion = SCRIPT_VERSION;
@@ -1075,6 +1075,460 @@
       if (current) current.remove();
     }
 
+    // ---- 旧版 X（RN Web）直接用内联 px 指定字号，不消费 --x-font-scale ----
+    // 对这类页面改为按倍率同步放大元素的 font-size / line-height，保证字号设置同样生效。
+    const DOM_SKIP_TAGS = {
+      SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, HEAD: 1, META: 1, LINK: 1,
+      TITLE: 1, BR: 1, HR: 1, IMG: 1, VIDEO: 1, CANVAS: 1, IFRAME: 1, SVG: 1
+    };
+    const DOM_FS_ATTR = 'data-xe-fs-base';
+    const DOM_LH_ATTR = 'data-xe-lh-base';
+    let varScalingSupported = true;
+    let domScaleActive = false;
+    let domScaleAppliedOnce = false;
+    let domScaleFactor = 1;
+    let domScaleTargetPx = BASE_PX;
+    let domScaleNativePx = BASE_PX;
+    const domScaledEntries = new Map();
+    let domStyleObserver = null;
+    let domFlushTimer = null;
+    let domApplyTimer = null;
+    let pendingDomTargetPx = null;
+    let pendingDomNativePx = null;
+    const domPendingTrees = new Set();
+    const domPendingEls = new Set();
+
+    // 新版 X 的 .text-body 字号随 --x-font-scale 变化；旧版 X 没有这套工具类
+    function isFontScaleVarSupported() {
+      if (!document.body) return true;
+      const wrap = document.createElement('div');
+      wrap.setAttribute('aria-hidden', 'true');
+      wrap.style.cssText = 'position:absolute;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;font-size:100px;';
+      const probe = document.createElement('span');
+      probe.className = 'text-body';
+      probe.textContent = 'M';
+      const plain = document.createElement('span');
+      plain.textContent = 'M';
+      wrap.appendChild(probe);
+      wrap.appendChild(plain);
+      document.body.appendChild(wrap);
+      const root = document.documentElement;
+      let prev = '';
+      let prevPriority = '';
+      try {
+        prev = root.style.getPropertyValue('--x-font-scale');
+        prevPriority = root.style.getPropertyPriority('--x-font-scale');
+        root.style.setProperty('--x-font-scale', '1.6', 'important');
+        const probePx = parseFloat(getComputedStyle(probe).fontSize);
+        const plainPx = parseFloat(getComputedStyle(plain).fontSize);
+        return Number.isFinite(probePx) && Number.isFinite(plainPx)
+          && Math.abs(probePx - 24) < 4 && Math.abs(plainPx - 100) < 2;
+      } catch (err) {
+        return true;
+      } finally {
+        if (prev) root.style.setProperty('--x-font-scale', prev, prevPriority);
+        else root.style.removeProperty('--x-font-scale');
+        wrap.remove();
+      }
+    }
+
+    function isExtUiElement(el) {
+      return !!(el && el.closest && el.closest('#x-enhance-scroll-top'));
+    }
+
+    function hasInlineFontDecl(el) {
+      const styleAttr = el && el.getAttribute ? el.getAttribute('style') : '';
+      return !!(styleAttr && /(?:^|;)\s*(?:font-size|font)\s*:/i.test(styleAttr));
+    }
+
+    function hasDirectText(el) {
+      const nodes = el.childNodes;
+      for (let i = 0; i < nodes.length; i++) {
+        if (nodes[i].nodeType === 3 && nodes[i].nodeValue && nodes[i].nodeValue.trim()) return true;
+      }
+      return false;
+    }
+
+    function pxFromStyle(value) {
+      if (!value) return null;
+      const m = String(value).trim().match(/^(-?\d*\.?\d+)px$/i);
+      if (!m) return null;
+      const n = parseFloat(m[1]);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function inlineFontIsUsable(value) {
+      if (!value) return false;
+      const v = String(value).trim();
+      if (!v || /^(inherit|initial|unset|revert|revert-layer)$/i.test(v)) return false;
+      return /\d(?:\.\d+)?\s*(?:px|rem|em|%)/i.test(v);
+    }
+
+    function hasUsableInlineFontSize(el) {
+      const fsv = el.style.getPropertyValue('font-size');
+      if (inlineFontIsUsable(fsv)) return true;
+      const fv = el.style.getPropertyValue('font');
+      return inlineFontIsUsable(fv);
+    }
+
+    function isDomScaleCandidate(el) {
+      if (!el || el.nodeType !== 1) return false;
+      if (DOM_SKIP_TAGS[el.tagName] || isExtUiElement(el)) return false;
+      // 直接包含文字的节点都必须覆盖：旧版 X 许多文字只靠 class/继承指定字号
+      if (hasDirectText(el)) return true;
+      if (hasUsableInlineFontSize(el)) return true;
+      if (el.parentElement) {
+        try {
+          const cs = getComputedStyle(el);
+          const ps = getComputedStyle(el.parentElement);
+          const a = parseFloat(cs.fontSize);
+          const b = parseFloat(ps.fontSize);
+          if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) > 0.05) return true;
+        } catch (err) { /* ignore */ }
+      }
+      return false;
+    }
+
+    function nearestScaledAncestorMetrics(el) {
+      if (!domScaleAppliedOnce) return null;
+      let p = el.parentElement;
+      let depth = 0;
+      while (p && depth < 16) {
+        const rec = domScaledEntries.get(p);
+        if (rec && rec.appliedFs) {
+          try {
+            const cs = getComputedStyle(p);
+            return { fs: parseFloat(cs.fontSize), lh: parseFloat(cs.lineHeight) };
+          } catch (err) {
+            return null;
+          }
+        }
+        p = p.parentElement;
+        depth++;
+      }
+      return null;
+    }
+
+    function captureDomEntry(el) {
+      const cs = getComputedStyle(el);
+      let baseFsPx = parseFloat(cs.fontSize);
+      if (!Number.isFinite(baseFsPx) || baseFsPx <= 0 || baseFsPx > 120) return null;
+      const baseFsRaw = el.style.getPropertyValue('font-size');
+      const baseFsPriority = el.style.getPropertyPriority('font-size');
+      const inlineLh = el.style.getPropertyValue('line-height');
+      let baseLhPx = parseFloat(cs.lineHeight);
+      if (!Number.isFinite(baseLhPx) || baseLhPx <= 0 || baseLhPx > 200) baseLhPx = null;
+      if (baseLhPx !== null) baseLhPx = Math.round(baseLhPx * 100) / 100;
+      const baseLhRaw = (inlineLh && /px$/i.test(inlineLh.trim())) ? inlineLh.trim() : '';
+      const baseLhPriority = baseLhRaw ? el.style.getPropertyPriority('line-height') : '';
+      const ancestor = nearestScaledAncestorMetrics(el);
+      if (ancestor && domScaleFactor > 0) {
+        // 缩放启用后新增的节点：若字号/行高继承自已缩放的祖先，需要先还原到原始基线再乘倍率
+        const explicitFs = hasUsableInlineFontSize(el);
+        if (!explicitFs && Number.isFinite(ancestor.fs) && Math.abs(baseFsPx - ancestor.fs) < 0.08) {
+          baseFsPx = baseFsPx / domScaleFactor;
+        }
+        const explicitLh = !!baseLhRaw;
+        if (baseLhPx !== null && !explicitLh && Number.isFinite(ancestor.lh) && Math.abs(baseLhPx - ancestor.lh) < 0.08) {
+          baseLhPx = baseLhPx / domScaleFactor;
+        }
+      }
+      if (!Number.isFinite(baseFsPx) || baseFsPx <= 0 || baseFsPx > 120) return null;
+      if (baseLhPx !== null && (!Number.isFinite(baseLhPx) || baseLhPx <= 0 || baseLhPx > 200)) baseLhPx = null;
+      const rec = {
+        baseFsPx: Math.round(baseFsPx * 100) / 100,
+        baseFsRaw: baseFsRaw,
+        baseFsPriority: baseFsPriority,
+        baseLhPx: baseLhPx,
+        baseLhRaw: baseLhRaw,
+        baseLhPriority: baseLhPriority,
+        appliedFs: '',
+        appliedLh: ''
+      };
+      domScaledEntries.set(el, rec);
+      el.setAttribute(DOM_FS_ATTR, rec.baseFsRaw || '');
+      if (baseLhPx !== null) el.setAttribute(DOM_LH_ATTR, rec.baseLhRaw || '');
+      else el.removeAttribute(DOM_LH_ATTR);
+      return rec;
+    }
+
+    function applyDomEntry(el, rec) {
+      if (!el || !rec || !el.isConnected) return;
+      const curFs = el.style.getPropertyValue('font-size');
+      const curFsPri = el.style.getPropertyPriority('font-size');
+      const ownFs = rec.appliedFs && curFsPri === 'important' && curFs.trim() === rec.appliedFs;
+      if (!ownFs) {
+        const newBase = pxFromStyle(curFs);
+        if (curFsPri !== 'important' && newBase !== null && newBase > 0 && newBase <= 120) {
+          rec.baseFsPx = Math.round(newBase * 100) / 100;
+          rec.baseFsRaw = curFs.trim();
+          rec.baseFsPriority = curFsPri;
+          el.setAttribute(DOM_FS_ATTR, rec.baseFsRaw || '');
+        }
+      }
+      const targetFs = Math.round(rec.baseFsPx * domScaleFactor * 100) / 100 + 'px';
+      if (curFs.trim() !== targetFs || curFsPri !== 'important') {
+        el.style.setProperty('font-size', targetFs, 'important');
+      }
+      rec.appliedFs = targetFs;
+      domScaleAppliedOnce = true;
+
+      if (rec.baseLhPx !== null) {
+        const curLh = el.style.getPropertyValue('line-height');
+        const curLhPri = el.style.getPropertyPriority('line-height');
+        const ownLh = rec.appliedLh && curLhPri === 'important' && curLh.trim() === rec.appliedLh;
+        if (!ownLh) {
+          const newLh = pxFromStyle(curLh);
+          if (curLhPri !== 'important' && newLh !== null && newLh > 0 && newLh <= 200) {
+            rec.baseLhPx = Math.round(newLh * 100) / 100;
+            rec.baseLhRaw = curLh.trim();
+            rec.baseLhPriority = curLhPri;
+            el.setAttribute(DOM_LH_ATTR, rec.baseLhRaw || '');
+          } else if (rec.appliedLh && curLhPri !== 'important' && !curLh.trim()) {
+            rec.baseLhPx = null;
+            rec.baseLhRaw = '';
+            rec.baseLhPriority = '';
+            rec.appliedLh = '';
+            el.removeAttribute(DOM_LH_ATTR);
+            return;
+          }
+        }
+        const targetLh = Math.round(rec.baseLhPx * domScaleFactor * 100) / 100 + 'px';
+        if (curLh.trim() !== targetLh || curLhPri !== 'important') {
+          el.style.setProperty('line-height', targetLh, 'important');
+        }
+        rec.appliedLh = targetLh;
+      }
+    }
+
+    function collectDomEntries(root) {
+      if (!domScaleActive || !root) return [];
+      const start = root.nodeType === 3 ? root.parentElement : root;
+      if (!start || start.nodeType !== 1) return [];
+      const list = [];
+      const stack = [start];
+      while (stack.length) {
+        const el = stack.pop();
+        if (!el || el.nodeType !== 1) continue;
+        if (DOM_SKIP_TAGS[el.tagName] || isExtUiElement(el)) continue;
+        const existing = domScaledEntries.get(el);
+        if (existing) {
+          list.push({ el, rec: existing });
+        } else if (isDomScaleCandidate(el)) {
+          const rec = captureDomEntry(el);
+          if (rec) list.push({ el, rec });
+        }
+        for (let c = el.lastElementChild; c; c = c.previousElementSibling) stack.push(c);
+      }
+      return list;
+    }
+
+    function applyDomList(list) {
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        if (item.el && item.el.isConnected) applyDomEntry(item.el, item.rec);
+      }
+    }
+
+    function processDomElements(els) {
+      if (!domScaleActive) return;
+      const list = [];
+      for (const el of els) {
+        if (!el || !el.isConnected || el.nodeType !== 1) continue;
+        if (DOM_SKIP_TAGS[el.tagName] || isExtUiElement(el)) continue;
+        const existing = domScaledEntries.get(el);
+        if (existing) {
+          list.push({ el, rec: existing });
+          continue;
+        }
+        if (!isDomScaleCandidate(el)) continue;
+        const rec = captureDomEntry(el);
+        if (rec) list.push({ el, rec });
+      }
+      applyDomList(list);
+    }
+
+    function scanDomTree(root) {
+      if (!domScaleActive || !root) return;
+      applyDomList(collectDomEntries(root));
+    }
+
+    function queueDomNode(node) {
+      if (!domScaleActive || !node) return;
+      if (node.nodeType === 3) node = node.parentElement;
+      if (!node || node.nodeType !== 1 || isExtUiElement(node)) return;
+      domPendingTrees.add(node);
+      scheduleDomFlush();
+    }
+
+    function queueDomElement(el) {
+      if (!domScaleActive || !el || el.nodeType !== 1) return;
+      if (DOM_SKIP_TAGS[el.tagName] || isExtUiElement(el)) return;
+      domPendingEls.add(el);
+      scheduleDomFlush();
+    }
+
+    function scheduleDomFlush() {
+      if (domFlushTimer) return;
+      domFlushTimer = setTimeout(flushDomQueue, 40);
+    }
+
+    function flushDomQueue() {
+      domFlushTimer = null;
+      if (!domScaleActive) {
+        domPendingTrees.clear();
+        domPendingEls.clear();
+        return;
+      }
+      if (domPendingTrees.size) {
+        const roots = Array.from(domPendingTrees);
+        domPendingTrees.clear();
+        for (const root of roots) {
+          if (root && root.isConnected) scanDomTree(root);
+        }
+      }
+      if (domPendingEls.size) {
+        const els = Array.from(domPendingEls);
+        domPendingEls.clear();
+        processDomElements(els);
+      }
+    }
+
+    function ensureDomObserver() {
+      if (domStyleObserver) return;
+      try {
+        domStyleObserver = new MutationObserver((mutations) => {
+          if (!domScaleActive) return;
+          for (const m of mutations) {
+            if (m.type === 'childList') {
+              for (const n of m.addedNodes) {
+                if (n.nodeType === 1) queueDomNode(n);
+                else if (n.nodeType === 3 && n.parentElement) queueDomElement(n.parentElement);
+              }
+            } else if (m.type === 'attributes' && m.target && m.target.nodeType === 1) {
+              if (domScaledEntries.has(m.target) || hasInlineFontDecl(m.target)) {
+                queueDomElement(m.target);
+              }
+            }
+          }
+        });
+        domStyleObserver.observe(document.documentElement, {
+          childList: true, subtree: true, attributes: true, attributeFilter: ['style']
+        });
+      } catch (err) {
+        domStyleObserver = null;
+      }
+    }
+
+    // 扩展重载后清理旧内容脚本留下的内联缩放，避免新脚本叠加缩放
+    function cleanupOrphanDomScale() {
+      try {
+        const els = document.querySelectorAll('[' + DOM_FS_ATTR + '], [' + DOM_LH_ATTR + ']');
+        for (const el of els) {
+          const fsBase = el.getAttribute(DOM_FS_ATTR);
+          const lhBase = el.getAttribute(DOM_LH_ATTR);
+          if (fsBase !== null) {
+            if (el.style.getPropertyPriority('font-size') === 'important') {
+              if (fsBase) el.style.setProperty('font-size', fsBase, '');
+              else el.style.removeProperty('font-size');
+            }
+            el.removeAttribute(DOM_FS_ATTR);
+          }
+          if (lhBase !== null) {
+            if (el.style.getPropertyPriority('line-height') === 'important') {
+              if (lhBase) el.style.setProperty('line-height', lhBase, '');
+              else el.style.removeProperty('line-height');
+            }
+            el.removeAttribute(DOM_LH_ATTR);
+          }
+        }
+      } catch (err) { /* ignore */ }
+    }
+
+    function cancelDomScaleUpdate() {
+      if (domApplyTimer) {
+        clearTimeout(domApplyTimer);
+        domApplyTimer = null;
+      }
+      pendingDomTargetPx = null;
+      pendingDomNativePx = null;
+    }
+
+    function stopDomScale() {
+      domScaleActive = false;
+      domScaleAppliedOnce = false;
+      domScaleFactor = 1;
+      if (domFlushTimer) {
+        clearTimeout(domFlushTimer);
+        domFlushTimer = null;
+      }
+      domPendingTrees.clear();
+      domPendingEls.clear();
+      if (domStyleObserver) {
+        try { domStyleObserver.disconnect(); } catch (err) { /* ignore */ }
+        domStyleObserver = null;
+      }
+      for (const [el, rec] of domScaledEntries) {
+        if (!el || !el.isConnected) continue;
+        try {
+          const curFs = el.style.getPropertyValue('font-size');
+          if (rec.appliedFs && el.style.getPropertyPriority('font-size') === 'important' && curFs.trim() === rec.appliedFs) {
+            if (rec.baseFsRaw) el.style.setProperty('font-size', rec.baseFsRaw, rec.baseFsPriority || '');
+            else el.style.removeProperty('font-size');
+          }
+          const curLh = el.style.getPropertyValue('line-height');
+          if (rec.appliedLh && el.style.getPropertyPriority('line-height') === 'important' && curLh.trim() === rec.appliedLh) {
+            if (rec.baseLhRaw) el.style.setProperty('line-height', rec.baseLhRaw, rec.baseLhPriority || '');
+            else el.style.removeProperty('line-height');
+          }
+          el.removeAttribute(DOM_FS_ATTR);
+          el.removeAttribute(DOM_LH_ATTR);
+        } catch (err) { /* ignore */ }
+      }
+      domScaledEntries.clear();
+    }
+
+    function applyDomScaleNow(targetPx, nativePx) {
+      const base = NATIVE_PX[nativePx] || BASE_PX;
+      const factor = Math.max(0.4, Math.min(3, Number(targetPx) / base));
+      domScaleTargetPx = Number(targetPx);
+      domScaleNativePx = base;
+      if (Math.abs(factor - 1) < 0.004) {
+        stopDomScale();
+        return;
+      }
+      const wasActive = domScaleActive;
+      domScaleFactor = factor;
+      domScaleActive = true;
+      ensureDomObserver();
+      if (wasActive && domScaledEntries.size) {
+        for (const [el, rec] of domScaledEntries) {
+          if (!el.isConnected) {
+            domScaledEntries.delete(el);
+            continue;
+          }
+          applyDomEntry(el, rec);
+        }
+        return;
+      }
+      scanDomTree(document.body || document.documentElement);
+    }
+
+    function scheduleDomScaleUpdate(targetPx, nativePx) {
+      pendingDomTargetPx = targetPx;
+      pendingDomNativePx = nativePx;
+      if (domApplyTimer) return;
+      domApplyTimer = setTimeout(() => {
+        domApplyTimer = null;
+        const target = pendingDomTargetPx;
+        const native = pendingDomNativePx;
+        pendingDomTargetPx = null;
+        pendingDomNativePx = null;
+        if (target === null) return;
+        applyDomScaleNow(target, native);
+      }, 30);
+    }
+
     // 写 X 自己的显示设置（原生五档时生效）
     function setNativeScaleOnPage(scale) {
       if (!isNativeScale(scale)) return;
@@ -1105,6 +1559,14 @@
     }
 
     function currentState() {
+      if (!varScalingSupported) {
+        const oldPx = override ? override.px : (NATIVE_PX[observedNativeScale] || BASE_PX);
+        return {
+          px: oldPx,
+          nativeScale: observedNativeScale,
+          override: override ? { px: override.px, baseScale: override.baseScale } : null
+        };
+      }
       const actualPx = override ? override.px : measureBodyFontPx();
       return {
         px: actualPx,
@@ -1126,8 +1588,48 @@
       applyOverrideStyle();
     }
 
+    function applyOldUiState(next) {
+      const native = readNativeScale();
+      observedNativeScale = native;
+      let targetPx;
+      let nextOverride = null;
+      if (next && next.override && Number.isFinite(Number(next.override.px))) {
+        const baseScale = isNativeScale(next.override.baseScale) ? next.override.baseScale : native;
+        if (baseScale !== native) {
+          // 离线期间 X 自己的设置变了：遵循 X 当前原生字号
+          targetPx = NATIVE_PX[native];
+          nextOverride = null;
+        } else {
+          targetPx = Math.min(32, Math.max(12, Number(next.override.px)));
+          nextOverride = { px: targetPx, baseScale: native };
+        }
+      } else if (next && isNativeScale(next.nativeScale)) {
+        targetPx = NATIVE_PX[next.nativeScale];
+        nextOverride = next.nativeScale === native ? null : { px: targetPx, baseScale: native };
+      } else {
+        targetPx = NATIVE_PX[native];
+        nextOverride = null;
+      }
+      override = nextOverride;
+      scheduleDomScaleUpdate(targetPx, native);
+      const normalized = { px: targetPx, nativeScale: native, override: nextOverride };
+      const normalizedKey = stateKey(normalized);
+      if (!next || stateKey(next) !== normalizedKey) {
+        if (initialized) {
+          lastPersistedKey = '';
+          reportState(true);
+        }
+      } else {
+        lastPersistedKey = normalizedKey;
+      }
+    }
+
     function applyStateFromStorage(next) {
       if (!next) return;
+      if (!varScalingSupported) {
+        applyOldUiState(next);
+        return;
+      }
       if (next.override && Number.isFinite(Number(next.override.px))) {
         const px = Math.min(32, Math.max(12, Number(next.override.px)));
         applyOverride(px, next.override.baseScale || readNativeScale());
@@ -1151,6 +1653,13 @@
     function handleNativeScaleChanged(nextScale) {
       if (!isNativeScale(nextScale) || nextScale === observedNativeScale) return;
       observedNativeScale = nextScale;
+      if (!varScalingSupported) {
+        override = null;
+        cancelDomScaleUpdate();
+        stopDomScale();
+        reportState(true);
+        return;
+      }
       // 用户在 X 自己的设置里改了字号：扩展让出控制权，以 X 原生设置为准
       clearInlineOverride();
       applyNativeStyle(nextScale);
@@ -1174,8 +1683,38 @@
     function init() {
       const pageNative = readNativeScale();
       observedNativeScale = pageNative;
+      cleanupOrphanDomScale();
+      varScalingSupported = isFontScaleVarSupported();
       if (!extApi) {
+        if (!varScalingSupported) stopDomScale();
         finishInit();
+        return;
+      }
+      if (!varScalingSupported) {
+        try {
+          extApi.storage.local.get({ [FONT_STORAGE_KEY]: null }, (items) => {
+            const saved = items && items[FONT_STORAGE_KEY];
+            if (!saved) {
+              override = null;
+              observedNativeScale = readNativeScale();
+              stopDomScale();
+              finishInit();
+              reportState(true);
+              return;
+            }
+            applyOldUiState(saved);
+            finishInit();
+            const cur = currentState();
+            if (stateKey(saved) !== stateKey(cur)) {
+              lastPersistedKey = '';
+              reportState(true);
+            } else {
+              lastPersistedKey = stateKey(cur);
+            }
+          });
+        } catch (err) {
+          finishInit();
+        }
         return;
       }
       // 先用当前原生档位接管 --x-font-scale，避免旧版内容脚本残留的覆盖样式继续生效
