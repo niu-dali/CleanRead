@@ -11,7 +11,7 @@
   'use strict';
 
   if (window.top !== window.self) return;
-  const SCRIPT_VERSION = '4.5.1.3';
+  const SCRIPT_VERSION = '4.5.1.4';
   // 扩展重新加载后，旧页面里可能还残留旧版内容脚本；按版本号允许新脚本重新接管
   if (window.__xEnhanceInitializedVersion === SCRIPT_VERSION) return;
   window.__xEnhanceInitializedVersion = SCRIPT_VERSION;

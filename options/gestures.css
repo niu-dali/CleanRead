@@ -1,0 +1,205 @@
+/* 净阅 - 鼠标手势设置页专用样式（设计令牌复用 options_all.css） */
+
+.g-card {
+  margin: 0 0 var(--bpc-sp-4);
+  padding: var(--bpc-sp-4);
+  background: var(--bpc-surface);
+  border: 1px solid var(--bpc-border);
+  border-left: 3px solid var(--bpc-primary);
+  border-radius: var(--bpc-radius);
+  box-shadow: var(--bpc-shadow-sm);
+}
+
+.g-card h3 {
+  margin: 0 0 var(--bpc-sp-3);
+  font-size: 16px;
+}
+
+.g-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bpc-sp-3);
+  padding: var(--bpc-sp-3) 0;
+  border-top: 1px solid var(--bpc-border);
+}
+
+.g-row:first-of-type { border-top: 0; padding-top: 0; }
+.g-row:last-child { padding-bottom: 0; }
+
+.g-row-text {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.g-row-text strong { font-weight: 650; }
+.g-row-text span { color: var(--bpc-muted); font-size: 13px; line-height: 1.55; }
+.g-row-text span strong { color: var(--bpc-text); }
+
+.g-row-switch .switch { flex: 0 0 auto; }
+
+.g-row-checks {
+  justify-content: flex-start;
+  gap: var(--bpc-sp-5);
+}
+
+.g-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.g-range-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--bpc-sp-3);
+  flex: 0 1 320px;
+  min-width: 220px;
+}
+
+.g-range-wrap input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 120px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--bpc-primary);
+  cursor: pointer;
+}
+
+.g-range-wrap output {
+  flex: 0 0 auto;
+  min-width: 64px;
+  padding: 4px 8px;
+  background: var(--bpc-surface-2);
+  border: 1px solid var(--bpc-border-strong);
+  border-radius: var(--bpc-radius-sm);
+  color: var(--bpc-primary);
+  font-family: var(--bpc-mono);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.g-map-tip {
+  margin: 0 0 var(--bpc-sp-3);
+  color: var(--bpc-muted);
+  font-size: 13px;
+}
+
+.g-map-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--bpc-sp-2) var(--bpc-sp-4);
+}
+
+.g-map-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bpc-sp-3);
+  padding: 8px 10px;
+  background: var(--bpc-surface-2);
+  border: 1px solid var(--bpc-border);
+  border-radius: var(--bpc-radius-sm);
+}
+
+.g-map-gesture {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.g-map-arrows {
+  flex: 0 0 auto;
+  min-width: 44px;
+  color: var(--bpc-primary);
+  font-family: var(--bpc-mono);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.g-map-name {
+  color: var(--bpc-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.g-map-row select {
+  flex: 0 1 190px;
+  min-width: 130px;
+  margin: 0;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+.g-map-row select.is-bound {
+  border-color: var(--bpc-primary);
+  color: var(--bpc-primary);
+  font-weight: 600;
+}
+
+.g-status {
+  min-height: 20px;
+  margin: 0 0 var(--bpc-sp-2);
+  color: var(--bpc-success);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.g-status.is-warning { color: var(--bpc-warn); }
+
+/* ---------- 开关（与弹窗一致） ---------- */
+.switch {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 22px;
+  vertical-align: middle;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  background: var(--bpc-border-strong);
+  border-radius: 999px;
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+
+.slider::before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 3px;
+  bottom: 3px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+  transition: transform .2s ease;
+}
+
+.switch input:checked + .slider { background: var(--bpc-primary); }
+.switch input:checked + .slider::before { transform: translateX(16px); }
+.switch input:focus-visible + .slider { box-shadow: 0 0 0 3px var(--bpc-focus); }
+
+@media (prefers-reduced-motion: reduce) {
+  .slider, .slider::before { transition-duration: .01ms; }
+}

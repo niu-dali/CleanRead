@@ -41,13 +41,34 @@
   </div>
 </section>
 
+<section class="gesture-card" id="gesture-section" aria-labelledby="gesture-title">
+  <div class="gesture-head">
+    <div>
+      <h2 id="gesture-title">鼠标手势</h2>
+      <p class="gesture-sub">按住右键滑动：← 后退 · → 前进 · ↑↓ 滚动页面</p>
+    </div>
+    <label class="switch" title="启用/禁用鼠标手势">
+      <input id="gesture-switch" type="checkbox" aria-label="启用鼠标手势">
+      <span class="slider round"></span>
+    </label>
+  </div>
+  <ul class="gesture-cheatsheet" id="gesture-cheatsheet"></ul>
+  <div class="gesture-foot">
+    <span id="gesture-status" role="status" aria-live="polite"></span>
+    <a href="gestures.html" target="_blank">手势设置</a>
+  </div>
+</section>
+
 <nav class="popup-nav">
   <a href="options.html" target="_blank">选项</a>
+  <a href="gestures.html" target="_blank">手势设置</a>
   <a href="options_custom.html" target="_blank">自定义</a>
 </nav>
 
 <script id="popup" src="version.js"></script>
+<script src="../gestures_config.js"></script>
 <script src="x_font.js"></script>
+<script src="popup_gestures.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

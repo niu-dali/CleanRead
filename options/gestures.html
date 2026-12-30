@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>净阅 - 鼠标手势</title>
+  <link rel="stylesheet" href="options_all.css"/>
+  <link rel="stylesheet" href="gestures.css"/>
+</head>
+<body>
+  <h1 id="top">净阅 · 鼠标手势</h1>
+  <div class="bpc-intro">
+    按住鼠标右键在页面任意位置滑动，松开右键时执行对应操作；单纯单击右键仍会弹出浏览器右键菜单。<br>
+    手势由滑动方向组成（← 左、→ 右、↑ 上、↓ 下），多段手势按顺序滑动，例如 <strong>→↑</strong> 表示先向右再向上滑动。滑动途中按 <strong>Esc</strong> 可取消手势。
+  </div>
+
+  <section class="g-card" aria-labelledby="g-basic-title">
+    <h3 id="g-basic-title">基础设置</h3>
+
+    <div class="g-row g-row-switch">
+      <div class="g-row-text">
+        <strong>启用鼠标手势</strong>
+        <span>关闭后所有页面不再响应右键手势。</span>
+      </div>
+      <label class="switch" title="启用/禁用鼠标手势">
+        <input id="g-enabled" type="checkbox" aria-label="启用鼠标手势">
+        <span class="slider round"></span>
+      </label>
+    </div>
+
+    <div class="g-row g-row-checks">
+      <label class="g-check"><input id="g-trail" type="checkbox"> 显示滑动轨迹</label>
+      <label class="g-check"><input id="g-hint" type="checkbox"> 显示当前手势与动作提示</label>
+    </div>
+
+    <div class="g-row g-row-range">
+      <div class="g-row-text">
+        <strong>触发距离</strong>
+        <span>滑动超过该距离才识别为手势；数值越小越灵敏。</span>
+      </div>
+      <div class="g-range-wrap">
+        <input id="g-threshold" type="range" min="12" max="60" step="1" value="24" aria-label="手势触发距离（像素）">
+        <output id="g-threshold-val" for="g-threshold">24 px</output>
+      </div>
+    </div>
+  </section>
+
+  <section class="g-card" aria-labelledby="g-map-title">
+    <h3 id="g-map-title">手势与动作</h3>
+    <p class="g-map-tip">为每种滑动方向选择要执行的动作；选择「不启用」表示不绑定。修改后点击底部「保存设置」生效。</p>
+    <div id="g-map-list" class="g-map-list"></div>
+  </section>
+
+  <div id="status" class="g-status"></div>
+  <span class="bpc-actions">
+    <button id="save">保存设置</button>
+    <button id="reset">恢复默认</button>
+    <button><a href="options.html" style="text-decoration:none;color:inherit">返回选项</a></button>
+    <button><a href="#top" style="text-decoration:none;color:inherit">回到顶部</a></button>
+  </span>
+
+  <script src="../gestures_config.js"></script>
+  <script src="gestures_options.js"></script>
+</body>
+</html>

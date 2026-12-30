@@ -5,10 +5,24 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "gestures_config.js",
+        "gestures.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
   "action": {
     "default_popup": "options/popup.html"
   },
-  "description": "净阅（CleanRead）：绕过新闻网站付费墙，并增强 X/Twitter 阅读体验（刷新、回到顶部、字号调节）",
+  "description": "净阅（CleanRead）：绕过新闻网站付费墙，并增强 X/Twitter 阅读体验（鼠标手势、刷新、回到顶部、字号调节）",
   "icons": {
     "16": "icon16.png",
     "32": "icon32.png",
@@ -36,5 +50,5 @@
   "host_permissions": [
     "*://*/*"
   ],
-  "version": "4.5.1.3"
+  "version": "4.5.1.4"
 }

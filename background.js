@@ -1145,16 +1145,37 @@ function injectXEnhanceIntoOpenTabs() {
   });
 }
 
+// 重新加载/升级扩展后，已打开的页面不会自动获得新版鼠标手势内容脚本。
+// 这里主动向现有标签页重新注入；无法注入的页面忽略（刷新后由清单中的内容脚本自动注入）。
+function injectGesturesIntoOpenTabs() {
+  if (!ext_api.scripting || !ext_api.tabs) return;
+  ext_api.tabs.query({}, function (tabs) {
+    for (const tab of tabs || []) {
+      if (!tab || tab.id === null || tab.id === undefined) continue;
+      if (tab.url && !/^https?:/i.test(tab.url)) continue;
+      try {
+        const result = ext_api.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ['gestures_config.js', 'gestures.js']
+        });
+        if (result && typeof result.catch === 'function') result.catch(function () {});
+      } catch (err) { /* ignore 不可注入的页面 */ }
+    }
+  });
+}
+
 // Set and show default options on install
 ext_api.runtime.onInstalled.addListener(function (details) {
   if (details.reason == "install") {
     setDefaultOptions();
   }
   injectXEnhanceIntoOpenTabs();
+  injectGesturesIntoOpenTabs();
 });
 
 if (ext_api.runtime.onStartup) {
   ext_api.runtime.onStartup.addListener(injectXEnhanceIntoOpenTabs);
+  ext_api.runtime.onStartup.addListener(injectGesturesIntoOpenTabs);
 }
 
 if (ext_manifest_version === 2) {
@@ -1914,8 +1935,43 @@ function clear_cookies() {
   });
 }
 
+// 鼠标手势需要标签页级动作（关闭/新建/切换标签页）时由内容脚本发来请求
+function handleGestureAction(action, sender) {
+  if (!action) return;
+  if (action === 'close_tab') {
+    if (sender && sender.tab && sender.tab.id !== undefined && sender.tab.id !== null) {
+      try {
+        let result = ext_api.tabs.remove(sender.tab.id);
+        if (result && typeof result.catch === 'function') result.catch(function () {});
+      } catch (err) { /* ignore */ }
+    }
+  } else if (action === 'new_tab') {
+    try {
+      let result = ext_api.tabs.create({});
+      if (result && typeof result.catch === 'function') result.catch(function () {});
+    } catch (err) { /* ignore */ }
+  } else if (action === 'next_tab' || action === 'prev_tab') {
+    if (!sender || !sender.tab || sender.tab.id === undefined || sender.tab.id === null) return;
+    let tabId = sender.tab.id;
+    ext_api.tabs.query({ currentWindow: true }, function (tabs) {
+      if (ext_api.runtime.lastError || !tabs || !tabs.length) return;
+      let index = tabs.findIndex(function (tab) { return tab.id === tabId; });
+      if (index < 0) return;
+      let targetIndex = action === 'next_tab' ? index + 1 : index - 1;
+      if (targetIndex < 0 || targetIndex >= tabs.length) return;
+      try {
+        let result = ext_api.tabs.update(tabs[targetIndex].id, { active: true });
+        if (result && typeof result.catch === 'function') result.catch(function () {});
+      } catch (err) { /* ignore */ }
+    });
+  }
+}
+
 var chrome_scheme = 'light';
 ext_api.runtime.onMessage.addListener(function (message, sender) {
+  if (message.request === 'gesture_action') {
+    handleGestureAction(message.action, sender);
+  }
   if (message.request === 'clear_cookies') {
     clear_cookies();
   }
