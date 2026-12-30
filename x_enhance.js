@@ -46,6 +46,19 @@
     return CONFIG.homePaths.includes(currentPath());
   }
 
+  // 布局视口尺寸：排除系统经典滚动条占用的宽度。
+  // position: fixed 的 right 是相对布局视口（不含滚动条）计算的，而 window.innerWidth 包含滚动条宽度，
+  // 用它计算 right 会让按钮在 Windows 经典滚动条下整体多偏左一个滚动条宽度。
+  function viewportWidth() {
+    const doc = document.documentElement;
+    return doc && doc.clientWidth ? doc.clientWidth : window.innerWidth;
+  }
+
+  function viewportHeight() {
+    const doc = document.documentElement;
+    return doc && doc.clientHeight ? doc.clientHeight : window.innerHeight;
+  }
+
   function normalizeText(el) {
     return (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
   }
@@ -129,8 +142,9 @@
     if (!el || !el.isConnected) return false;
     const rect = el.getBoundingClientRect();
     if (rect.width < 16 || rect.height < 12) return false;
-    if (rect.bottom <= 0 || rect.top >= window.innerHeight) return false;
-    const maxTop = Math.min(260, window.innerHeight * 0.45);
+    const vh = viewportHeight();
+    if (rect.bottom <= 0 || rect.top >= vh) return false;
+    const maxTop = Math.min(260, vh * 0.45);
     if (rect.top > maxTop) return false;
     return isElementVisible(el);
   }
@@ -197,7 +211,7 @@
       const rect = cell.getBoundingClientRect();
       if (rect.height < 16) continue;
       if (rect.bottom <= 4) continue;
-      if (rect.top >= window.innerHeight) break;
+      if (rect.top >= viewportHeight()) break;
       return {
         mode: 'anchor',
         scrollTop,
@@ -606,8 +620,8 @@
     // 只接受位于页面右下区域的可见悬浮按钮
     function visibleButtonRect(el) {
       if (!el || el === host) return null;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
+      const vw = viewportWidth();
+      const vh = viewportHeight();
       const rect = el.getBoundingClientRect();
       if (rect.width < 16 || rect.height < 16) return null;
       if (rect.width > 96 || rect.height > 96) return null;
@@ -632,8 +646,8 @@
     // X 右下角现有悬浮按钮（Grok / 聊天）的位置：
     // 优先用现网按钮的 data-testid，其次兼容旧 testid，最后按几何位置兜底扫描
     function findXFloatButtons() {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
+      const vw = viewportWidth();
+      const vh = viewportHeight();
       let items = [];
 
       const primary = document.querySelectorAll(
@@ -695,8 +709,8 @@
       let bottom = CONFIG.scrollTop.fallbackBottom;
       let radius = Math.round(size * 0.29);
       if (items.length) {
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
+        const vw = viewportWidth();
+        const vh = viewportHeight();
         const topItem = items[0];
         size = Math.round(Math.max(24, Math.min(80, topItem.rect.width)) * 100) / 100;
         const rightmost = Math.max(...items.map(({ rect }) => rect.right));
