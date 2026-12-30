@@ -1,6 +1,5 @@
 
-Changelog Bypass Paywalls Clean - Chrome
-Updates (install zip/crx-file): https://gitflic.ru/project/magnolia1234/bpc_uploads (or check X/Nitter)
+更新日志
 
 Post-release
 

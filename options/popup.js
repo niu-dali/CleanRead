@@ -55,7 +55,7 @@ function popup_show_toggle(domain, enabled) {
     labelEl.appendChild(inputEl);
     let spanEl = document.createElement('span');
     spanEl.setAttribute('class', 'slider round');
-    spanEl.setAttribute('title', '在 BPC 中启用/禁用当前站点/分组');
+    spanEl.setAttribute('title', '启用/禁用当前站点/分组');
     labelEl.appendChild(spanEl);
     site_switch_span.appendChild(labelEl);
     document.getElementById("site_switch").addEventListener('click', function () {

@@ -1,21 +1,6 @@
 //'use strict';
 var ext_api = (typeof browser === 'object') ? browser : chrome;
 
-if (matchDomain('gitflic.ru')) {
-  if (window.location.pathname.startsWith('/project/magnolia1234/bpc_uploads') && document.head) {
-    let sheet = document.createElement('style');
-    let path_short = window.location.pathname.replace('/project/magnolia1234/bpc_uploads', '');
-    if (!path_short)
-      sheet.innerText = 'div[data-cell-type="commit"], div[data-cell-type="date"] {display: none !important;} div[data-cell-type="filename"] {flex: 0 0 100% !important;}';
-    else if (path_short.match(/^\/(blob|file)/))
-      sheet.innerText = 'div.project-files-tree, div.project-files-list {flex: 0 0 50% !important; max-width: 50% !important;}';
-    if (sheet.innerText)
-      document.head.appendChild(sheet);
-  }
-}
-
-else {
-
 window.setTimeout(function () {
   let hostname = window.location.hostname.replace(/^www\./, '');
   let custom_domain = getCookieDomain(hostname);
@@ -272,8 +257,6 @@ window.setTimeout(function () {
     });
   }
 }, 1000);
-
-}
 
 function matchDomain(domains, hostname = window.location.hostname) {
   if (typeof domains === 'string')

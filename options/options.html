@@ -7,21 +7,45 @@
   <link rel="stylesheet" href="options_all.css"/>
 </head>
 <body>
-  <h1 id="top">Options | <small><span id="version"></span><br><span id="version_new"></span></small></h1>
-  更新日志 <a href="/changelog.txt" target="_blank">本地</a> 或 <a href="https://gitflic.ru/project/magnolia1234/bypass-paywalls-chrome-clean/blob?file=changelog.txt" target="_blank">在线</a>
-  | 帮助 <a href="/README.html" target="_blank">本地</a> 或 <a href="https://gitflic.ru/project/magnolia1234/bypass-paywalls-chrome-clean" target="_blank">在线</a>
+  <h1 id="top">Options | <small><span id="version"></span></small></h1>
+  更新日志 <a href="/changelog.txt" target="_blank">本地</a>
+  | 帮助 <a href="/README.html" target="_blank">本地</a>
   <div class="bpc-intro">
     <br>已勾选的部分网站会清除其 Cookie；对于你拥有账号的网站，请取消勾选（或将其添加到排除列表）。<br>
     如果你还想为未列出的网站屏蔽通用付费墙脚本，需要在「选项启用」中开启自定义站点（需要访问所有网站的主机权限）。
     <!-- To view some sites (check list) a necessary cookie has to be set (enable this in opt-in). -->
   </div>
+
+  <section class="x-font-card" id="x-font-section" aria-labelledby="x-font-title">
+    <div class="x-font-head">
+      <div>
+        <h2 id="x-font-title">X / Twitter 字体大小</h2>
+        <p class="x-font-sub">拖动滑块实时调整 X 全站文字大小（12–32px）；与 X 自身“显示”设置双向同步，无需刷新页面。</p>
+      </div>
+      <div class="x-font-current">当前推特字号：<strong id="x-font-current">15px</strong><span id="x-font-source"></span></div>
+    </div>
+    <div class="x-font-controls">
+      <span class="x-font-bound">12px</span>
+      <input id="x-font-slider" type="range" min="12" max="32" step="0.5" value="15" aria-label="X / Twitter 字号（像素）">
+      <span class="x-font-bound">32px</span>
+      <output class="x-font-value" id="x-font-value" for="x-font-slider">15px</output>
+    </div>
+    <div class="x-font-preview" id="x-font-preview">
+      <div class="x-font-preview-label">预览 · X 帖子正文</div>
+      <p class="x-font-preview-text" id="x-font-preview-text">Example post · 这是一条示例帖子，字号会与当前 X 页面保持一致。</p>
+      <div class="x-font-preview-meta" id="x-font-preview-meta">辅助文字（用户名、时间等）同步缩放</div>
+    </div>
+    <div class="x-font-foot">
+      <span id="x-font-status" role="status" aria-live="polite"></span>
+      <span class="x-font-tip">X 原生五档（13.5 / 14.25 / 15 / 16.5 / 18px）会直接写入 X 自身显示设置；其他字号通过覆盖 X 的 <code>--x-font-scale</code> 生效。</span>
+    </div>
+  </section>
+
   <br>
   <div class="bpc-toolbar">
     <small><button id="save_top">保存</button></small>
     <small><button><a href="options_custom.html" style="text-decoration:none;color:inherit">自定义站点</a></button></small>
     <small><button><a href="optin/opt-in.html" style="text-decoration:none;color:inherit">选项启用</a></button></small>
-    <small><button id="check_sites_updated">检查更新站点</button></small>
-    <small><button id="clear_sites_updated">清除更新站点</button></small>
     <small><button><a href="options_excluded.html" style="text-decoration:none;color:inherit">排除站点</a></button></small>
     <small><button><a href="#save" style="text-decoration:none;color:inherit">跳到底部</a></button></small>
     <input id="search" type="text" size="30" placeholder="搜索（域名）名称……">
@@ -48,5 +72,6 @@
   <script src="../sites.js"></script>
   <script src="options.js"></script>
   <script src="version.js"></script>
+  <script src="x_font.js"></script>
 </body>
 </html>
