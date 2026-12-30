@@ -110,57 +110,6 @@ else
   });
 });
 
-function showArchiveLinks() {
-  ext_api.tabs.query({
-    active: true,
-    currentWindow: true
-  }, function (tabs) {
-    if (tabs && tabs[0] && /^http/.test(tabs[0].url)) {
-      let url = tabs[0].url;
-      let hostname = urlHost(url);
-      let url_enc = encodeURIComponent(url);
-      let archive_array = {
-        'Archive.today': 'https://archive.today?run=1&url=' + url_enc,
-        'Google 搜索工具\n（见帮助 - 故障排查）': 'https://search.google.com/test/rich-results?url=' + url_enc
-      };
-      let archive_id = document.querySelector('span#archive');
-      if (archive_id) {
-        archive_id.appendChild(document.createTextNode('在新标签页中打开：'));
-        for (let key in archive_array) {
-          let elem_div = document.createElement('div');
-          let elem = document.createElement('a');
-          elem.innerText = key;
-          if (!(matchDomain(['google.com'], hostname) || hostname.match(/^archive\.\w{2}$/))) {
-            elem.href = archive_array[key];
-            elem.title = elem.href;
-            elem.target = '_blank';
-            elem_div.appendChild(elem);
-            archive_id.appendChild(elem_div);
-          }
-        }
-      }
-    }
-  });
-}
-showArchiveLinks();
-
-function matchDomain(domains, hostname = window.location.hostname) {
-  if (typeof domains === 'string')
-    domains = [domains];
-  return domains.find(domain => hostname === domain || hostname.endsWith('.' + domain)) || false;
-}
-
-function urlHost(url) {
-  if (/^http/.test(url)) {
-    try {
-      return new URL(url).hostname;
-    } catch (e) {
-      console.log(`url not valid: ${url} error: ${e}`);
-    }
-  }
-  return url;
-}
-
 function closeButton() {
   window.close();
 }

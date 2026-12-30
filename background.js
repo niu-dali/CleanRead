@@ -2085,9 +2085,7 @@ ext_api.runtime.onMessage.addListener(function (message, sender) {
   }
 
   if (message.scheme && (![chrome_scheme, 'undefined'].includes(message.scheme) || focus_changed)) {
-      let icon_path = {path: {'128': 'bypass.png'}};
-      if (message.scheme === 'dark')
-          icon_path = {path: {'128': 'bypass-dark.png'}};
+      let icon_path = {path: {'16': 'icon16.png', '32': 'icon32.png', '48': 'icon48.png', '128': 'icon128.png'}};
       ext_api.action.setIcon(icon_path);
       chrome_scheme = message.scheme;
       focus_changed = false;

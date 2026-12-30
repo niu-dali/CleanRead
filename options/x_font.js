@@ -19,6 +19,13 @@
     large: 1.1,
     xLarge: 1.2
   };
+  var SCALE_LABELS = {
+    xSmall: '极小',
+    small: '小',
+    normal: '标准',
+    large: '大',
+    xLarge: '特大'
+  };
 
   var slider = document.getElementById('x-font-slider');
   var currentEl = document.getElementById('x-font-current');
@@ -37,6 +44,7 @@
   var commitTimer = null;
   var statusTimer = null;
   var lastLocalEditAt = 0;
+  var activeXTabId = null;
 
   function clampPx(px) {
     return Math.min(MAX_PX, Math.max(MIN_PX, Math.round(px * 100) / 100));
@@ -82,10 +90,10 @@
 
   function sourceText(st) {
     if (st.override) {
-      return '来源：扩展自定义（覆盖 X 原生档位 ' + st.nativeScale + '）';
+      return '来源：扩展自定义（覆盖 X 原生「' + (SCALE_LABELS[st.nativeScale] || st.nativeScale) + '」）';
     }
     var factor = SCALE_FACTORS[st.nativeScale] || 1;
-    return '来源：X 原生档位 ' + st.nativeScale + '（' + factor + '×）';
+    return '来源：X 原生「' + (SCALE_LABELS[st.nativeScale] || st.nativeScale) + '」（' + factor + '×）';
   }
 
   function render(st, syncSlider) {
@@ -99,22 +107,49 @@
     if (previewTextEl) previewTextEl.style.fontSize = px + 'px';
     if (previewMetaEl) previewMetaEl.style.fontSize = Math.max(10, Math.round(px * 0.8 * 100) / 100) + 'px';
 
-    if (syncSlider) {
-      // range 步进 0.5px；若 X 原生为 14.25px（small）这类非 0.5 值，滑块停在最接近的一格，
-      // 上方读数与预览仍严格使用 X 当前实际字号。
-      slider.value = String(px);
-    }
+    if (syncSlider) slider.value = String(px);
     slider.setAttribute('aria-valuetext', pxText);
   }
 
-  function showStatus(text) {
+  function showStatus(text, duration) {
     if (!statusEl) return;
     statusEl.textContent = text;
     statusEl.classList.add('is-visible');
     if (statusTimer) clearTimeout(statusTimer);
     statusTimer = setTimeout(function () {
       statusEl.classList.remove('is-visible');
-    }, 1600);
+    }, duration || 1800);
+  }
+
+  function isXUrl(url) {
+    return /^https:\/\/(?:[\w-]+\.)?(?:x|twitter)\.com(?:\/|$)/i.test(url || '');
+  }
+
+  // 打开弹窗时向当前 X 页面读取实时字号，避免缓存滞后或 X 自身刚改过设置
+  function syncFromActiveTab() {
+    if (!ext_api || !ext_api.tabs || !ext_api.tabs.query || !ext_api.tabs.sendMessage) return;
+    ext_api.tabs.query({ active: true, currentWindow: true }, function (tabs) {
+      var tab = tabs && tabs[0];
+      if (!tab || tab.id === null || tab.id === undefined) return;
+      if (tab.url && !isXUrl(tab.url)) {
+        activeXTabId = null;
+        return;
+      }
+      ext_api.tabs.sendMessage(tab.id, { request: 'xFontGetState' }, function (resp) {
+        if (ext_api.runtime && ext_api.runtime.lastError) {
+          if (tab.url && isXUrl(tab.url) && (!tab.status || tab.status === 'complete')) {
+            showStatus('未连接当前 X 页面：请在扩展管理页重新加载「净阅」，再刷新 X 页面', 8000);
+          }
+          return;
+        }
+        if (!resp || !resp.ok || !resp.state) return;
+        activeXTabId = tab.id;
+        var live = normalizeState(resp.state);
+        if (!live || dragging || pendingPx !== null) return;
+        state = live;
+        render(state, true);
+      });
+    });
   }
 
   function commitState(st) {
@@ -124,11 +159,12 @@
         px: st.px,
         nativeScale: st.nativeScale,
         override: st.override,
-        source: 'options',
+        source: 'popup',
         updatedAt: Date.now()
       }
     }, function () {
-      showStatus('已同步到已打开的 X 页面');
+      if (ext_api.runtime && ext_api.runtime.lastError) return;
+      showStatus(activeXTabId !== null ? '已同步到当前 X 页面' : '已保存，打开 X 页面后生效');
     });
   }
 
@@ -183,7 +219,7 @@
       var next = normalizeState(raw);
       if (!next) return;
       // 自己刚写入的回声不要抖动滑块（内容脚本反向同步回来的状态没有 source，会正常刷新界面）
-      if (raw && raw.source === 'options' && Date.now() - lastLocalEditAt < 500) return;
+      if (raw && raw.source === 'popup' && Date.now() - lastLocalEditAt < 500) return;
       if (dragging) return;
       state = next;
       render(state, true);
@@ -195,6 +231,7 @@
       var saved = normalizeState(items && items[STORAGE_KEY]);
       state = saved || { px: 15, nativeScale: 'normal', override: null };
       render(state, true);
+      syncFromActiveTab();
     });
   } else {
     render(state, true);

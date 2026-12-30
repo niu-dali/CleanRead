@@ -1,20 +1,26 @@
- {
+{
   "background": {
-    "scripts": ["sites.js", "background.js"]
+    "scripts": [
+      "sites.js",
+      "background.js"
+    ]
   },
   "content_security_policy": "script-src 'self'; object-src 'self'",
   "browser_action": {
     "default_popup": "options/popup.html"
   },
-  "description": "绕过新闻网站付费墙，并增强 X/Twitter 阅读体验",
+  "description": "净阅：绕过新闻网站付费墙，并增强 X/Twitter 阅读体验（刷新、回到顶部、字号调节）",
   "icons": {
-    "128": "bypass.png"
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
   },
   "manifest_version": 2,
   "minimum_chrome_version": "105",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvLxf4oOeSoz8qKVzKGQWW5zW44hWCoOoQRGXTrObUpyoGfGzhFO8aZHQmBcLrAZMA4O6EA7GaXnHkOPCLKM11seZ4J2azb1gSswApfAlaoeOLnhDnp/Jpzz7Bt6o4HL+nhKRJUOZ9z+GXAyOkOps5O38TwJN5R6z8tLkleRgfYscp19YU/vq1x9PrbXIHJTRB7qtb/iJmiKATKisXGmFY3Nbs5m379TGqcJFBM9bI+8bSJtS4e7t0LHOwSLDq3IVRaWVsFd9P19WEDNTxuzr9+rczOrw1vgmiisNOcElse8cyVIoq4bjepvfHM/9nzDgKwQsNG5OTzujwHu2UUN4cwIDAQAB",
-  "name": "绕过付费墙 纯净版",
-  "short_name": "绕过付费墙",
+  "name": "净阅",
+  "short_name": "净阅",
   "options_ui": {
     "open_in_tab": true,
     "page": "options/options.html"

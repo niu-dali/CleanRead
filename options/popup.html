@@ -3,21 +3,61 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>净阅</title>
   <link rel="stylesheet" href="options_all.css"/>
   <link rel="stylesheet" href="popup_switch.css"/>
 </head>
-<body>
-<div><strong>绕过付费墙 纯净版 <span id="version"></span></strong><span id="site_switch_span">&nbsp;</span></div>
-<div><a href="options.html" target="_blank">选项</a>&nbsp;
-<a href="options_custom.html" target="_blank">自定义</a>&nbsp;
-<a href="/README.html" target="_blank">帮助</a>&nbsp;
-<a href="/changelog.txt" target="_blank">更新日志</a></div>
-<div>
-<button id="clear_cookies" title="清除当前网站的 Cookie（及本地存储）">清除站点 Cookie<br>（并请求权限）</button>
-<button id="button-close" title="关闭弹窗">关闭</button></div>
-<div><span>* 对于未列出的网站：先清除该网站的 Cookie（X = 无修复方案），并在选项中屏蔽通用付费墙脚本，或使用自定义站点/阅读模式</span></div>
-<div><span id="archive"></span></div>
+<body class="popup-body">
+<div class="popup-header">
+  <div class="popup-brand">
+    <img class="popup-logo" src="../icon32.png" width="20" height="20" alt="">
+    <strong>净阅</strong>
+    <span id="version"></span>
+  </div>
+  <span id="site_switch_span">&nbsp;</span>
+</div>
+
+<section class="x-font-card popup-font" id="x-font-section" aria-labelledby="x-font-title">
+  <div class="x-font-head">
+    <div>
+      <h2 id="x-font-title">X / Twitter 字体大小</h2>
+      <p class="x-font-sub">拖动滑块实时调整 X 全站文字大小，与 X 自身设置双向同步。</p>
+    </div>
+    <div class="x-font-current">当前字号：<strong id="x-font-current">15px</strong><span id="x-font-source"></span></div>
+  </div>
+  <div class="x-font-controls">
+    <span class="x-font-bound">12</span>
+    <input id="x-font-slider" type="range" min="12" max="32" step="0.25" value="15" aria-label="X / Twitter 字号（像素）">
+    <span class="x-font-bound">32</span>
+    <output class="x-font-value" id="x-font-value" for="x-font-slider">15px</output>
+  </div>
+  <div class="x-font-preview" id="x-font-preview">
+    <div class="x-font-preview-label">预览 · X 帖子正文</div>
+    <p class="x-font-preview-text" id="x-font-preview-text">示例帖子文字</p>
+    <div class="x-font-preview-meta" id="x-font-preview-meta">辅助文字同步缩放</div>
+  </div>
+  <div class="x-font-foot">
+    <span id="x-font-status" role="status" aria-live="polite"></span>
+    <span class="x-font-tip">原生五档直接写入 X 设置，其余字号由扩展缩放全站文字。</span>
+  </div>
+</section>
+
+<nav class="popup-nav">
+  <a href="options.html" target="_blank">选项</a>
+  <a href="options_custom.html" target="_blank">自定义</a>
+  <a href="/README.html" target="_blank">帮助</a>
+  <a href="/changelog.txt" target="_blank">更新日志</a>
+</nav>
+
+<div class="popup-actions">
+  <button id="clear_cookies" title="清除当前网站的 Cookie（及本地存储）">清除站点 Cookie<br>（并请求权限）</button>
+  <button id="button-close" title="关闭弹窗">关闭</button>
+</div>
+
+<div class="popup-note"><span>* 对于未列出的网站：先清除该网站的 Cookie（X = 无修复方案），并在选项中屏蔽通用付费墙脚本，或使用自定义站点/阅读模式</span></div>
+
 <script id="popup" src="version.js"></script>
+<script src="x_font.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

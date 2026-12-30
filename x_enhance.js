@@ -880,7 +880,7 @@
     return { host, topButton, refreshButton, mount, updateVisibility, updatePositionAndTheme };
   })();
 
-  // ---------------------------------------------------- X 字号同步（与选项页双向一致）
+  // ---------------------------------------------------- X 字号同步（与扩展弹窗双向一致）
 
   const fontController = (function createFontController() {
     const FONT_STORAGE_KEY = 'xFontState';
@@ -900,6 +900,8 @@
     let observedNativeScale = 'normal';
     let lastPersistedKey = '';
     let initialized = false;
+    let overrideStyleEl = null;
+    const readyCallbacks = [];
 
     function isNativeScale(value) {
       return typeof value === 'string' && Object.prototype.hasOwnProperty.call(NATIVE_PX, value);
@@ -924,11 +926,57 @@
       return 'normal';
     }
 
+    // X 的正文字号由 .text-body / body 的 calc(15 / root * 1rem * --x-font-scale) 决定。
+    // 用临时隐藏探针直接读取 X 排版规则的实际结果，避免页面上暂无帖子或 CSS 尚未加载时误读默认 16px。
+    function measureFontProbe() {
+      if (!document.body) return null;
+      const probe = document.createElement('span');
+      const plain = document.createElement('span');
+      const probeStyle = 'position:absolute;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;white-space:nowrap;';
+      probe.className = 'text-body';
+      probe.textContent = 'M';
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = probeStyle;
+      plain.textContent = 'M';
+      plain.setAttribute('aria-hidden', 'true');
+      plain.style.cssText = probeStyle;
+      let probePx = null;
+      let plainPx = null;
+      try {
+        document.body.appendChild(probe);
+        document.body.appendChild(plain);
+        probePx = parseFloat(getComputedStyle(probe).fontSize);
+        plainPx = parseFloat(getComputedStyle(plain).fontSize);
+      } catch (err) { /* ignore */ } finally {
+        probe.remove();
+        plain.remove();
+      }
+      const valid = (v) => Number.isFinite(v) && v >= 6 && v <= 120;
+      return {
+        probePx: valid(probePx) ? Math.round(probePx * 100) / 100 : null,
+        plainPx: valid(plainPx) ? Math.round(plainPx * 100) / 100 : null
+      };
+    }
+
     function measureBodyFontPx() {
-      const el = document.body || document.documentElement;
-      if (!el) return NATIVE_PX[readNativeScale()];
-      const px = parseFloat(getComputedStyle(el).fontSize);
-      return Number.isFinite(px) ? Math.round(px * 100) / 100 : NATIVE_PX[readNativeScale()];
+      const fallback = NATIVE_PX[readNativeScale()] || BASE_PX;
+      const bodyPx = document.body ? parseFloat(getComputedStyle(document.body).fontSize) : NaN;
+      const valid = (v) => Number.isFinite(v) && v >= 6 && v <= 120;
+      const probe = measureFontProbe();
+      // .text-body 探针与普通 span 不同：说明 X 的字号规则（随 --x-font-scale 缩放）已生效
+      if (probe && probe.probePx !== null && probe.plainPx !== null
+          && Math.abs(probe.probePx - probe.plainPx) > 0.01) {
+        return probe.probePx;
+      }
+      // 优先读取真实帖子正文的计算字号
+      const tweetText = document.querySelector('[data-testid="tweetText"], article .text-body');
+      if (tweetText) {
+        const tweetPx = parseFloat(getComputedStyle(tweetText).fontSize);
+        if (valid(tweetPx)) return Math.round(tweetPx * 100) / 100;
+      }
+      if (valid(bodyPx) && Math.abs(bodyPx - 16) > 0.01) return Math.round(bodyPx * 100) / 100;
+      if (probe && probe.probePx !== null && Math.abs(probe.probePx - 16) > 0.01) return probe.probePx;
+      return Math.round(fallback * 100) / 100;
     }
 
     function stateKey(state) {
@@ -939,14 +987,51 @@
       return JSON.stringify([Number(state.px), state.nativeScale || 'normal', overrideKey]);
     }
 
+    function overrideScaleValue() {
+      if (!override) return '';
+      return String(Math.round((override.px / BASE_PX) * 100000) / 100000);
+    }
+
     function applyOverrideStyle() {
       if (!override) return;
-      document.documentElement.style.setProperty('--x-font-scale', String(override.px / BASE_PX));
+      const scale = overrideScaleValue();
+      const root = document.documentElement;
+      // 同时写内联变量 + !important 样式声明：即使 X 改写了根元素上的 --x-font-scale，扩展覆盖也不会失效
+      root.style.setProperty('--x-font-scale', scale);
+      try {
+        if (!overrideStyleEl) {
+          const existing = document.getElementById('x-enhance-font-scale');
+          if (existing) overrideStyleEl = existing;
+        }
+        if (!overrideStyleEl) {
+          overrideStyleEl = document.createElement('style');
+          overrideStyleEl.id = 'x-enhance-font-scale';
+        }
+        if (!overrideStyleEl.isConnected) {
+          (document.head || root).appendChild(overrideStyleEl);
+        }
+        overrideStyleEl.textContent = ':root, html { --x-font-scale: ' + scale + ' !important; }';
+      } catch (err) { /* ignore */ }
+    }
+
+    function ensureOverrideApplied() {
+      if (!override) return;
+      const expected = overrideScaleValue();
+      const inlineValue = document.documentElement.style.getPropertyValue('--x-font-scale');
+      if (inlineValue !== expected || !overrideStyleEl || !overrideStyleEl.isConnected) {
+        applyOverrideStyle();
+      }
     }
 
     function clearInlineOverride() {
       override = null;
       document.documentElement.style.removeProperty('--x-font-scale');
+      if (overrideStyleEl) {
+        overrideStyleEl.remove();
+        overrideStyleEl = null;
+      }
+      const stale = document.getElementById('x-enhance-font-scale');
+      if (stale) stale.remove();
     }
 
     // 写 X 自己的显示设置（原生五档时生效）
@@ -1029,11 +1114,25 @@
       reportState(true);
     }
 
+    function finishInit() {
+      if (initialized) return;
+      initialized = true;
+      while (readyCallbacks.length) {
+        const callback = readyCallbacks.shift();
+        try { callback(); } catch (err) { /* ignore */ }
+      }
+    }
+
+    function whenReady(callback) {
+      if (initialized) callback();
+      else readyCallbacks.push(callback);
+    }
+
     function init() {
       const pageNative = readNativeScale();
       observedNativeScale = pageNative;
       if (!extApi) {
-        initialized = true;
+        finishInit();
         return;
       }
       try {
@@ -1047,7 +1146,7 @@
             } else {
               // 离线期间 X 自己的字号被改过：以 X 当前设置为准并清掉扩展覆盖
               clearInlineOverride();
-              initialized = true;
+              finishInit();
               reportState(true);
               return;
             }
@@ -1061,14 +1160,14 @@
             }
             lastPersistedKey = stateKey(saved);
           } else {
-            initialized = true;
+            finishInit();
             reportState(true);
             return;
           }
-          initialized = true;
+          finishInit();
         });
       } catch (err) {
-        initialized = true;
+        finishInit();
       }
     }
 
@@ -1090,8 +1189,21 @@
       attrObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-font-scale'] });
     } catch (err) { /* ignore */ }
 
+    // 弹窗打开时直接向内容脚本读取 X 页面当前的真实字号（优先于缓存）
+    if (extApi && extApi.runtime && extApi.runtime.onMessage) {
+      extApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
+        if (!message || message.request !== 'xFontGetState') return false;
+        whenReady(() => {
+          ensureOverrideApplied();
+          sendResponse({ ok: true, state: currentState() });
+        });
+        return true;
+      });
+    }
+
     // X 可能只更新 localStorage 或延迟应用样式，定期核对一次（无变化时不写存储）
     setInterval(() => {
+      ensureOverrideApplied();
       const pageNative = readNativeScale();
       if (pageNative !== observedNativeScale) {
         handleNativeScaleChanged(pageNative);
